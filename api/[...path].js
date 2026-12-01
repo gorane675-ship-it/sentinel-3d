@@ -1,5 +1,5 @@
 'use strict';
-// SENTINEL 3D — API serverless (Vercel) sur base Supabase. Aucune dépendance.
+// SENTINEL 3D — API serverless (Vercel) sur Postgres (Neon ou Supabase). Aucune dépendance.
 const crypto = require('crypto');
 const SB = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '';
@@ -12,8 +12,112 @@ const ROLES = ['pomp', 'prev', 'cbp', 'cdc', 'arch', 'prop', 'chan'];
 const DECS = ['Visite de contrôle', 'Mise en demeure', 'Fermeture administrative', 'Avis favorable', 'Classement sans suite'];
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
-// ---- Accès base (PostgREST)
+// ---- Accès base : Postgres serverless (Neon) par HTTP, ou PostgREST (Supabase) si configuré
+const DBURL = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING || '';
+const COL = /^[a-z_]+$/;
+const JSONC = new Set(['data', 'members']), ARRC = new Set(['member_emails']);
+const pgArr = a => '{' + a.map(x => '"' + String(x).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(',') + '}';
+const parseArr = s => { s = String(s).trim(); if (s === '{}') return []; return s.slice(1, -1).split(',').map(x => x.replace(/^"|"$/g, '').replace(/\\(.)/g, '$1')); };
+function bind(col, v, ps) {
+  if (JSONC.has(col)) { ps.push(JSON.stringify(v)); return '$' + ps.length + '::jsonb'; }
+  if (ARRC.has(col)) { ps.push(pgArr(v)); return '$' + ps.length + '::text[]'; }
+  ps.push(v == null ? null : String(v)); return '$' + ps.length;
+}
+const col = c => { if (!COL.test(c)) throw new Error('colonne invalide'); return '"' + c + '"'; };
+function whereSql(params, ps) {
+  const w = [];
+  for (const [k, v] of Object.entries(params || {})) {
+    if (k === 'select' || k === 'order' || k === 'limit') continue;
+    if (k === 'or') {
+      const m = /^\(owner\.eq\.(.+),member_emails\.cs\.\{(.+)\}\)$/.exec(v);
+      if (!m) throw new Error('filtre invalide');
+      ps.push(m[1]); const i = ps.length;
+      w.push('("owner" = $' + i + ' OR "member_emails" @> ARRAY[$' + i + ']::text[])'); continue;
+    }
+    const m = /^(eq|neq|gt|lt|in)\.([\s\S]*)$/.exec(v);
+    if (!m) throw new Error('filtre invalide');
+    if (m[1] === 'in') {
+      const list = m[2].replace(/^\(|\)$/g, '').split(',');
+      w.push(col(k) + ' in (' + list.map(x => bind(k, x, ps)).join(',') + ')');
+    } else w.push(col(k) + ' ' + { eq: '=', neq: '<>', gt: '>', lt: '<' }[m[1]] + ' ' + bind(k, m[2], ps));
+  }
+  return w.length ? ' where ' + w.join(' and ') : '';
+}
+function toSql(method, table, params, body, prefer) {
+  if (!/^sentinel_[a-z]+$/.test(table)) throw new Error('table invalide');
+  const ps = []; let query, rows = false;
+  if (method === 'GET') {
+    const sel = (params.select || '*') === '*' ? '*' : params.select.split(',').map(col).join(',');
+    query = 'select ' + sel + ' from ' + table + whereSql(params, ps);
+    if (params.order) { const [c, d] = params.order.split('.'); query += ' order by ' + col(c) + (d === 'desc' ? ' desc' : ' asc'); }
+    if (params.limit) query += ' limit ' + (parseInt(params.limit, 10) || 1);
+    rows = true;
+  } else if (method === 'POST') {
+    const list = Array.isArray(body) ? body : [body], cols = Object.keys(list[0]);
+    const vals = list.map(r => '(' + cols.map(c => bind(c, r[c], ps)).join(',') + ')').join(',');
+    query = 'insert into ' + table + ' (' + cols.map(col).join(',') + ') values ' + vals;
+  } else if (method === 'PATCH') {
+    const set = Object.keys(body).map(c => col(c) + ' = ' + bind(c, body[c], ps)).join(', ');
+    query = 'update ' + table + ' set ' + set + whereSql(params, ps);
+    if (prefer === 'return=representation') { query += ' returning *'; rows = true; }
+  } else if (method === 'DELETE') {
+    query = 'delete from ' + table + whereSql(params, ps);
+  } else throw new Error('méthode invalide');
+  return { query, params: ps, rows };
+}
+function fixRows(r) {
+  const types = {}; (r.fields || []).forEach(f => { types[f.name] = f.dataTypeID; });
+  return (r.rows || []).map(row => {
+    const o = {};
+    for (const k of Object.keys(row)) {
+      let v = row[k]; const t = types[k];
+      if (v != null) {
+        if ([20, 21, 23, 700, 701, 1700].includes(t)) v = Number(v);
+        else if ((t === 3802 || t === 114) && typeof v === 'string') v = JSON.parse(v);
+        else if (t === 1009 && typeof v === 'string') v = parseArr(v);
+      }
+      o[k] = v;
+    }
+    return o;
+  });
+}
+const SCHEMA = [
+  'create table if not exists sentinel_users (email text primary key, data jsonb not null)',
+  'create table if not exists sentinel_sessions (h text primary key, email text not null, exp bigint not null)',
+  'create index if not exists sentinel_sessions_exp on sentinel_sessions (exp)',
+  'create table if not exists sentinel_rl (k text not null, t bigint not null)',
+  'create index if not exists sentinel_rl_kt on sentinel_rl (k, t)',
+  'create table if not exists sentinel_fiches (id bigint primary key, byemail text not null, s text not null, data jsonb not null)',
+  'create index if not exists sentinel_fiches_s on sentinel_fiches (s)',
+  'create index if not exists sentinel_fiches_by on sentinel_fiches (byemail)',
+  "create table if not exists sentinel_projects (id text primary key, owner text not null, name text not null, members jsonb not null default '[]', member_emails text[] not null default '{}', rev integer not null default 1, updated bigint not null, data jsonb not null)",
+  'create index if not exists sentinel_projects_owner on sentinel_projects (owner)',
+  'create index if not exists sentinel_projects_members on sentinel_projects using gin (member_emails)',
+  'create table if not exists sentinel_mc (id bigint generated always as identity primary key, pid text not null, d text not null, u text not null, r text not null, t text not null)',
+  'create index if not exists sentinel_mc_pid on sentinel_mc (pid, id)'
+];
+let schemaOk = false;
+async function neon(payload) {
+  const host = new URL(DBURL).host;
+  const r = await fetch('https://' + host + '/sql', { method: 'POST', headers: { 'content-type': 'application/json', 'Neon-Connection-String': DBURL }, body: JSON.stringify(payload) });
+  const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { j = { message: txt }; }
+  if (!r.ok) { const e = new Error('db ' + r.status + ' ' + String(j.message || txt).slice(0, 300)); e.pg = j.code; e.status = j.code === '23505' ? 409 : 500; throw e; }
+  return j;
+}
+async function qNeon(method, table, params, body, prefer) {
+  const s = toSql(method, table, params || {}, body, prefer);
+  const run = () => neon({ query: s.query, params: s.params });
+  let j;
+  try { j = await run(); }
+  catch (e) {
+    if (e.pg !== '42P01' || schemaOk) throw e;
+    await neon({ queries: SCHEMA.map(query => ({ query, params: [] })) }); schemaOk = true;
+    j = await run();
+  }
+  return s.rows ? fixRows(j) : null;
+}
 async function q(method, table, params, body, prefer) {
+  if (DBURL) return qNeon(method, table, params, body, prefer);
   if (!SB || !KEY) { const e = new Error('Base de données non configurée'); e.status = 503; throw e; }
   const qs = params ? '?' + new URLSearchParams(params).toString() : '';
   const h = { apikey: KEY, 'content-type': 'application/json' };
