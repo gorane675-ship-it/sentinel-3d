@@ -218,7 +218,7 @@ async function body(req) {
 }
 
 async function route(req, res) {
-  const url = new URL(req.url, 'http://x'), p = url.pathname.replace(/\/+$/, ''), m = req.method;
+  const url = new URL(req.url, 'http://x'), rp = url.searchParams.get('__p'), p = (rp !== null ? '/api/' + rp : url.pathname).replace(/\/+$/, ''), m = req.method;
   const ip = clip((req.headers['x-forwarded-for'] || '').split(',')[0].trim(), 60) || 'ip';
   if (p === '/api/ping') return send(res, 200, { ok: true });
 
