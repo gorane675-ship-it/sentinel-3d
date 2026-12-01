@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+// L'adresse de l'application en ligne est lue dans android/app-url.txt
+def appUrl = file('../app-url.txt').text.trim()
+
+android {
+    namespace 'ci.gspm.sentinel3d'
+    compileSdk 34
+    defaultConfig {
+        applicationId "ci.gspm.sentinel3d"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        resValue "string", "app_url", appUrl
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
