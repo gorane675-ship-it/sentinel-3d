@@ -53,8 +53,10 @@
     build(u); list.push(u); logu(u, 'Mise en place (' + SX.NAMES[f] + ')'); return u;
   }
   function addAtEntrance(k) {
-    const e = SX.EX[0] != null ? SX.EX[0] : SX.near(0, true), f = SX.ff(e), cx = SX.fx(e), cy = SX.fy(e);
-    const u = add(k, f, cx, cy); if (u) select(u.id); return u;
+    const e = SX.EX[0] != null ? SX.EX[0] : SX.near(0, true), f = SX.ff(e); let cx = SX.fx(e), cy = SX.fy(e);
+    const mx = Math.sign(SX.W / 2 - cx), my = Math.sign(SX.H / 2 - cy), horiz = Math.abs(SX.W / 2 - cx) >= Math.abs(SX.H / 2 - cy);
+    for (let i = 0; i < 3; i++) { const nx = cx + (horiz ? mx : 0), ny = cy + (horiz ? 0 : my); if (blocked(f, nx, ny)) break; cx = nx; cy = ny; }
+    const u = add(k, f, cx, cy); if (u) { u.hd = Math.atan2(horiz ? mx : 0, horiz ? 0 : my) || 0; if (horiz) u.hd = mx > 0 ? Math.PI / 2 : -Math.PI / 2; else u.hd = my > 0 ? 0 : Math.PI; select(u.id); } return u;
   }
   function remove(u) { SX.S.remove(u.obj); list.splice(list.indexOf(u), 1); if (sel === u.id) select(null); }
   function clear() { while (list.length) remove(list[0]); nextN = 1; select(null); }
@@ -143,7 +145,7 @@
 
   // ---------- Interface ----------
   const css = document.createElement('style');
-  css.textContent = `#pad{position:fixed;left:8px;bottom:calc(var(--uih,40vh) + 8px);z-index:11;background:var(--pan);border:1px solid var(--cy);border-radius:8px;padding:6px;touch-action:none;user-select:none}
+  css.textContent = `#pad{width:160px;position:fixed;left:8px;bottom:calc(var(--uih,40vh) + 8px);z-index:11;background:var(--pan);border:1px solid var(--cy);border-radius:8px;padding:6px;touch-action:none;user-select:none}
 #pad .g{display:grid;grid-template-columns:repeat(3,46px);gap:4px}#pad button{height:40px;padding:0;font-size:15px;touch-action:none}
 #pad .ln{font-size:9px;color:var(--dim);text-align:center;margin:3px 0}#pad .tr{display:flex;gap:4px;margin-top:4px}#pad .tr button{flex:1;height:32px;font-size:11px;padding:0 2px}
 #pip{position:fixed;right:8px;bottom:calc(var(--uih,40vh) + 8px);width:min(54vw,430px);aspect-ratio:16/10;z-index:11;border:2px solid var(--cy);border-radius:6px;pointer-events:none;overflow:hidden}
