@@ -28,6 +28,10 @@ input:not([type=range]):not([type=file]),.b,select{background:rgba(0,229,255,.06
 .cd{border:1px solid rgba(128,128,128,.3);border-left:3px solid var(--cy);padding:8px 10px;margin:6px 0;background:rgba(128,128,128,.08)}
 #mb input,#mb textarea,#mb select,#auth input,#auth select{width:100%;margin:4px 0;background:rgba(128,128,128,.12);border:1px solid var(--cy);color:var(--tx);padding:8px;border-radius:3px;font:inherit}
 #dmo{position:fixed;left:0;right:0;top:0;z-index:15;text-align:center;background:var(--rd);color:#fff;padding:calc(2px + env(safe-area-inset-top,0px)) 6px 2px;font-size:10px;pointer-events:none}
+#tb{position:fixed;right:8px;top:44%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:12}
+#tb .b{width:42px;height:42px;padding:0;font-size:18px;background:var(--pan);border-radius:50%}
+#uit{position:fixed;right:8px;bottom:8px;z-index:13;width:36px;height:36px;border-radius:50%;padding:0;background:var(--pan)}
+#ui.mini{display:none}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="top"><h1>SENTINEL 3D<small>CARTOGRAPHIE TACTIQUE · PLAN → MAQUETTE HOLOGRAPHIQUE</small></h1><div id="st"></div></div>
@@ -37,17 +41,17 @@ input:not([type=range]):not([type=file]),.b,select{background:rgba(0,229,255,.06
 <div class="r"><label>Éclaté verticalement<input id="ex" type="range" min="0" max="100" value="40"></label><button class="b" id="gh">Murs fantômes</button></div>
 <div class="r"><button class="b" id="pl">▶ Temps</button><label>Propagation du feu · T+<span id="tv">0.0</span> min<input id="tm" type="range" min="0" max="30" step="0.5" value="0"></label></div>
 <div class="r"><select id="dt"><option value="6">Quadricoptère reco</option><option value="1.5">Drone rampant</option><option value="9">Drone thermique ISR</option></select><button class="b" id="dr">Lancer drone</button><button class="b" id="fp">Vue drone</button><button class="b" id="au">Rotation</button><button class="b" id="rs">Réinit.</button></div>
-<div class="r"><select id="tl"><option value="go">Outil : cible / itinéraire</option><optgroup label="Personnes"><option value="emp">Employés (nombre →)</option><option value="vic">Victime</option><option value="pomp">Pompier</option></optgroup><optgroup label="Matériel"><option value="ext">Extincteur / RIA</option><option value="sec">Trousse de secours</option><option value="bra">Brancard</option><option value="hyd">Hydrant</option><option value="col">Colonne sèche</option><option value="eau">Point d’eau</option></optgroup><optgroup label="Plan"><option value="feu">Départ de feu</option><option value="e1">Dessiner mur</option><option value="e2">Dessiner porte</option><option value="e4">Dessiner pilier</option><option value="e3">Dessiner escalier</option><option value="e0">Gommer</option></optgroup></select><input id="nn" type="number" value="23" min="1" max="150" style="width:62px"><button class="b" id="eqb">Accès matériel</button><label style="max-width:84px">Débit L/min<input id="dq" type="number" value="1000" min="100" step="100"></label><label style="max-width:74px">Tuyaux 20 m<input id="ds" type="number" value="6" min="1" max="20"></label><button class="b" id="vd">Vider</button></div>
+<div class="r"><select id="tl"><option value="go">Outil : cible / itinéraire</option><optgroup label="Personnes"><option value="emp">Employés (nombre →)</option><option value="vic">Victime</option><option value="pomp">Pompier</option></optgroup><optgroup label="Engins (réalistes)"><option value="fpt">Camion pompe FPT</option><option value="vsav">Ambulance VSAV</option><option value="epa">Échelle aérienne EPA</option></optgroup><optgroup label="Matériel"><option value="ext">Extincteur / RIA</option><option value="sec">Trousse de secours</option><option value="bra">Brancard</option><option value="hyd">Hydrant</option><option value="col">Colonne sèche</option><option value="eau">Point d’eau</option></optgroup><optgroup label="Plan"><option value="feu">Départ de feu</option><option value="e1">Dessiner mur</option><option value="e2">Dessiner porte</option><option value="e4">Dessiner pilier</option><option value="e3">Dessiner escalier</option><option value="e0">Gommer</option></optgroup></select><input id="nn" type="number" value="23" min="1" max="150" style="width:62px"><button class="b" id="eqb">Accès matériel</button><label style="max-width:84px">Débit L/min<input id="dq" type="number" value="1000" min="100" step="100"></label><label style="max-width:74px">Tuyaux 20 m<input id="ds" type="number" value="6" min="1" max="20"></label><button class="b" id="vd">Vider</button></div>
 <div class="r"><label class="b" style="flex:0;white-space:nowrap">Charger un plan<input type="file" id="fi" accept="image/*" hidden></label><label style="max-width:90px">m par case<input id="cs" type="number" step=".1" min=".2" max="5" value="1.5"></label><label class="b" style="flex:0;white-space:nowrap">Charger DXF<input type="file" id="dx" accept=".dxf" hidden></label><label style="max-width:100px">Largeur réelle (m)<input id="dw" type="number" value="40"></label></div>
 <div class="r"><input id="bn" type="text" placeholder="Nom du bâtiment" style="flex:1;min-width:110px"><button class="b" id="sv">Sauver</button><select id="bl"></select><button class="b" id="ld">Ouvrir</button><button class="b" id="dl">✕</button><button class="b" id="sh" hidden>Partager</button></div><div class="r" id="pj" style="font-size:10px;color:var(--dim)"></div>
 <div id="lg"><span style="--c:#00e5ff">Pilier</span><span style="--c:#ffb300">Porte</span><span style="--c:#ff2bd6">Escalier</span><span style="--c:#39ff88">Sortie</span><span style="--c:#7dff5a">Itinéraire</span><span style="--c:#ff3d2e">Feu</span><span style="--c:#ff9100">Prévision +4 min</span><span style="--c:#9aa7b0">Fumée</span><span style="--c:#39ff88">Vivant</span><span style="--c:#ffd600">Pompier</span><span style="--c:#00b0ff">Inconscient</span><span style="--c:#ff9100">Critique</span><span style="--c:#ff1744">Décédé</span><span style="--c:#b388ff">Brancard</span><span style="--c:#ff5252">Extincteur</span><span style="--c:#fff">Secours</span><span style="--c:#3d8bff">Hydrant</span><span style="--c:#ff7043">Col. sèche</span><span style="--c:#00b0ff">Point d’eau</span></div>
 </div>
-<div id="dmo" hidden></div><div id="md" hidden><div id="mb"></div></div><div id="auth" hidden></div>
+<div id="tb"></div><button class="b" id="uit" title="Réduire / afficher le panneau" aria-label="Réduire ou afficher le panneau">☰</button><div id="dmo" hidden></div><div id="md" hidden><div id="mb"></div></div><div id="auth" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (()=>{
 const T=THREE,$=s=>document.getElementById(s);
-const NF=3,FH=3.2,K=.5,KS=.22,NAMES=['RDC','ÉTAGE 1','ÉTAGE 2'],MAXN=96*60*3;let W=32,H=20,N=NF*W*H;
+let K=.5,KS=.22,SPD=.6;const NF=3,FH=3.2,NAMES=['RDC','ÉTAGE 1','ÉTAGE 2'],MAXN=96*60*3;let W=32,H=20,N=NF*W*H;
 let CS=1.5;
 function mk(){const G=[];
 for(let f=0;f<NF;f++){const g=[];for(let y=0;y<H;y++)g.push(new Array(W).fill(0));
@@ -113,7 +117,7 @@ const FM=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshBasicMaterial({col
 const PM=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0xff9100,transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide}),MAXN);
 const SM=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0x9aa7b0,transparent:true,opacity:.16,depthWrite:false}),MAXN);
 const CM=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0xb71c1c,transparent:true,opacity:.7,depthWrite:false,side:T.DoubleSide}),MAXN);
-const PE=new T.InstancedMesh(new T.CylinderGeometry(.22,.22,1,8).translate(0,.5,0),new T.MeshBasicMaterial({color:0xffffff}),400);PE.setColorAt(0,new T.Color(1,1,1));
+const PE=new T.InstancedMesh(new T.TorusGeometry(.55,.07,6,22).rotateX(Math.PI/2).translate(0,.06,0),new T.MeshBasicMaterial({color:0xffffff}),400);PE.setColorAt(0,new T.Color(1,1,1));
 function mkG(){CM.geometry=new T.PlaneGeometry(CS*.95,CS*.95).rotateX(-Math.PI/2);FM.geometry=new T.BoxGeometry(CS*.92,1,CS*.92).translate(0,.5,0);PM.geometry=new T.PlaneGeometry(CS*.9,CS*.9).rotateX(-Math.PI/2);SM.geometry=new T.BoxGeometry(CS*.95,FH*.8,CS*.95).translate(0,FH*.4,0)}
 mkG();[FM,PM,SM,PE,CM].forEach(m=>{m.frustumCulled=false;S.add(m)});
 let rnd=new Float32Array(N).map(Math.random);
@@ -124,7 +128,7 @@ const tb=new T.Mesh(new T.CylinderGeometry(.06,.06,6,6),new T.MeshBasicMaterial(
 const IGM=new T.Mesh(new T.ConeGeometry(.5,1.2,6),new T.MeshBasicMaterial({color:0xff3d2e}));S.add(IGM);
 const DR=holo(new T.OctahedronGeometry(.55),0xffffff,.5);DR.add(new T.Mesh(new T.TorusGeometry(.85,.03,6,24).rotateX(Math.PI/2),new T.MeshBasicMaterial({color:CY})));DR.visible=false;S.add(DR);
 const EG=new T.Group();S.add(EG);const EQC={ext:0xff5252,sec:0xffffff,hyd:0x3d8bff,col:0xff7043,eau:0x00b0ff,bra:0xb388ff};
-function drawEq(){while(EG.children.length)EG.remove(EG.children[0]);eq.forEach(e=>{const m=holo(new T.BoxGeometry(.7,.7,.7),EQC[e.k],.5),p=P(e.i);m.position.set(p.x,p.y+.5,p.z);EG.add(m)})}
+function drawEq(){while(EG.children.length)EG.remove(EG.children[0]);eq.forEach(e=>{if(window.SXM){try{const m0=SXM.equip(e.k);if(m0){const p0=P(e.i);m0.position.set(p0.x,p0.y-.15,p0.z);EG.add(m0);return}}catch(er){console.error(er)}}const m=holo(new T.BoxGeometry(.7,.7,.7),EQC[e.k],.5),p=P(e.i);m.position.set(p.x,p.y+.5,p.z);EG.add(m)})}
 // ---- Simulation : employés, victimes, pompiers
 const cG=new T.Color(0x39ff88),cY=new T.Color(0xffd600),cR=new T.Color(0xff1744),cB=new T.Color(0x00b0ff),cO=new T.Color(0xff9100);
 const mkP=(k,c)=>({k,c0:c,c,n:-1,p:0,st:0,sg:0,ex:0,cr:0,cb:null,carry:null,sv:0,t0:null,dur:null,tl:(k==='pomp'?3:1)*(.6+Math.random()*.8),ta:null,g:null,f:null,v:k==='emp'?.8+Math.random()*.5:1.2,dl:k==='emp'?.5+Math.random()*3.5:0});
@@ -147,7 +151,7 @@ function step(dt){sim.t+=dt;const tt=sim.t,k=Math.floor(tt*2),bk=eq.some(e=>e.k=
   if(o.carry&&o.carry.cb===o){const v=o.carry;v.c=o.c;v.n=o.n;v.p=o.p}
   if(F[o.c]===0){if(o.k==='emp')o.st=2;else if(o.carry){const v=o.carry;v.sv=1;v.st=2;v.ta=tt;v.dur=tt-v.t0;pp.forEach(q=>{if(q.carry===v){q.carry=null;q.g=null;q.f=null}})}}}}
 function simTo(){if(sim.t>t+1e-6)rsim();let n=0;while(sim.t+.05<=t+1e-6&&n++<90)step(.05)}
-function drawP(){pp.forEach((o,i)=>{if(o.st===2)d0.scale.set(0,0,0);else{const a=P(o.c);if(o.n>=0&&o.p>0)a.lerp(P(o.n),Math.min(1,o.p));d0.position.set(a.x,a.y-.15,a.z);d0.scale.set(1,1.7,1)}
+function drawP(){if(window.SXM&&SXM.drawPeople&&!drawP.bad){try{SXM.drawPeople(pp,P,PE,[cG,cY,cR,cB,cO]);return}catch(er){drawP.bad=1;console.error(er)}}pp.forEach((o,i)=>{if(o.st===2)d0.scale.set(0,0,0);else{const a=P(o.c);if(o.n>=0&&o.p>0)a.lerp(P(o.n),Math.min(1,o.p));d0.position.set(a.x,a.y-.15,a.z);d0.scale.set(1,1.7,1)}
  d0.updateMatrix();PE.setMatrixAt(i,d0.matrix);PE.setColorAt(i,o.st===1?cR:o.k==='pomp'?cY:o.sg===1?cB:o.sg===2?cO:cG)});
  PE.count=pp.length;PE.instanceMatrix.needsUpdate=true;if(PE.instanceColor)PE.instanceColor.needsUpdate=true}
 const fmt=s=>Math.floor(s/60)+' min '+Math.round(s%60)+' s';
@@ -253,18 +257,18 @@ function place(f,x,y){const tl=$('tl').value,c=G[f][y][x],i=id(f,x,y);if(c===1||
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;t0=Date.now();if(ptr.size===2)pd=d2();else if(isEd())paint(e)});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
  if(ptr.size===1){if(isEd())paint(e);else{th-=dx*.006;ph=Math.min(1.5,Math.max(.15,ph-dy*.006))}}else if(ptr.size===2){const d=d2();rd=Math.min(170,Math.max(15,rd*pd/d));pd=d}});
-cv.addEventListener('pointerup',e=>{if(ptr.size===1&&moved<8&&Date.now()-t0<500&&!isEd()){const c=cellAt(e);if(c)place(c[0],c[1],c[2])}ptr.delete(e.pointerId)});
+cv.addEventListener('pointerup',e=>{if(ptr.size===1&&moved<8&&Date.now()-t0<500&&!isEd()){let hd_=false;try{hd_=window.SX&&SX.onTap&&SX.onTap(e)}catch(er){console.error(er)}if(!hd_){const c=cellAt(e);if(c)place(c[0],c[1],c[2])}}ptr.delete(e.pointerId)});
 cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId));
 cv.addEventListener('wheel',e=>{rd=Math.min(170,Math.max(15,rd*(1+e.deltaY*.001)))},{passive:true});
 function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.13,innerWidth,innerHeight);cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 // ---- Boucle
 let last=performance.now(),ls=0;
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(window.SX&&SX.pre)try{SX.pre(now,dt)}catch(e){SX.err=e;console.error(e)}
  if(dirty.size){dirty.forEach(bf);dirty.clear();stairG.forEach(a=>a.forEach(s=>s.scale.y=gap));calcFire();calcEx();rsim();upd()}
- if(playing){t=Math.min(30,t+dt*.6);if(t>=30){playing=false;$('pl').classList.remove('on')}}
+ if(playing){t=Math.min(30,t+dt*SPD);if(t>=30){playing=false;$('pl').classList.remove('on')}}
  if(Math.abs(t-tUp)>=.1)upd();
- simTo();drawP();if(now-ls>250){ls=now;stats()}
+ if(!(window.SX&&SX.viewer))simTo();drawP();if(now-ls>250){ls=now;stats()}
  if(auto)th+=dt*.2;
  FM.material.opacity=.42+.14*Math.sin(now*.012);
  scan.position.y=((now*.0005)%1)*((NF-1)*gap+FH);
@@ -275,7 +279,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   const el=$('dh');if(el)el.innerHTML=`<hr style="border:0;border-top:1px solid #0b5566;margin:4px 0"><b>${dr.name.toUpperCase()}</b> · BAT ${dr.bat.toFixed(0)} % · ${NAMES[cf]}<br>LIDAR : ${nd} porte(s) · ${np} pilier(s) · ${ns?'escalier':'pas d’escalier'}${dr.u>=pts.length-1?'<br><span class="gr">Reconnaissance terminée</span>':''}`}
  if(fp&&dr){const d=DR.position.clone().add(new T.Vector3(Math.sin(th)*6,4,Math.cos(th)*6));cam.position.lerp(d,.12);cam.lookAt(DR.position)}
  else{ctr.set(0,(NF-1)*gap/2,0);cam.position.set(ctr.x+rd*Math.sin(ph)*Math.sin(th),ctr.y+rd*Math.cos(ph),ctr.z+rd*Math.sin(ph)*Math.cos(th));cam.lookAt(ctr)}
- PL.forEach(a=>a.forEach(([p,i])=>{const tc=PCT.get(i),k=tc!==undefined&&t>=tc?Math.min(1,(t-tc)/1.5):0;p.rotation.z=k*1.3;p.position.y=FH/2*(1-k*.6)}));R.render(S,cam);requestAnimationFrame(loop)}
+ PL.forEach(a=>a.forEach(([p,i])=>{const tc=PCT.get(i),k=tc!==undefined&&t>=tc?Math.min(1,(t-tc)/1.5):0;p.rotation.z=k*1.3;p.position.y=FH/2*(1-k*.6)}));R.render(S,cam);if(window.SX&&SX.post)try{SX.post(now,dt)}catch(e){SX.err=e;console.error(e);R.setScissorTest(false)}requestAnimationFrame(loop)}
 
 // ===== Thèmes · comptes · essai · prévention · conformité
 const ld_=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},sv_=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -306,18 +310,18 @@ function conform(){const o=[],req=+$('rq').value||60,adj=(a,b)=>Math.abs(fx(a)-f
  let mn=1e9,mf=0;PCT.forEach((tc,i)=>{if(tc<mn){mn=tc;mf=ff(i)}});if(mn<1e9)o.push([mn<=30?'bad':'warn',`Effondrement estimé du premier pilier à T+${mn.toFixed(0)} min (${NAMES[mf]}, ${MAT[mats[mf]][0]}) pour le foyer actuel`]);
  return o}
 // Comptes, essai 1 mois, démo 15 jours, abonnement
-const ROLES=[['pomp','Pompier / opérateur'],['prev','Préventionniste / agent de prévention'],['cbp','Chef du bureau prévention'],['cdc','Chef de corps GSPM'],['arch','Architecte'],['prop','Propriétaire'],['chan','Chef de chantier']],LSU='sent_users',LSS='sent_sess',PLANS=[['Mensuel','5 000 FCFA / mois'],['Annuel','50 000 FCFA / an'],['Institution (GSPM, bureaux, entreprises)','Sur devis']];
+const ROLES=[['pomp','Pompier / opérateur'],['prev','Préventionniste / agent de prévention'],['cbp','Chef du bureau prévention'],['cdc','Chef de corps GSPM'],['arch','Architecte'],['prop','Propriétaire'],['chan','Chef de chantier'],['adm','Administrateur']],LSU='sent_users',LSS='sent_sess',PLANS=[['Mensuel','5 000 FCFA / mois'],['Annuel','50 000 FCFA / an'],['Institution (GSPM, bureaux, entreprises)','Sur devis']];
 let me=null;const hs=x=>{let h=5381;for(const c of x)h=((h<<5)+h+c.charCodeAt(0))|0;return String(h)},rl=()=>ROLES.find(r=>r[0]===me.r)[1];
 const days=()=>{const o=API?null:/jours=(\d+)/.exec(location.hash);return o?+o[1]:me.days!==undefined?me.days:Math.floor((Date.now()-me.d0)/864e5)},access=()=>me.paid?'full':days()<30?'full':days()<45?'demo':'exp',okd=()=>access()!=='demo'||(alert('Mode démo : fonction réservée aux abonnés.'),false);
-function authUI(reg){const A=$('auth');A.hidden=false;A.innerHTML=`<h2>SENTINEL 3D</h2><div class="cd">${reg?'Créer un compte':'Connexion'} · 1 mois d’essai gratuit</div>${reg?'<input id="an" placeholder="Nom et prénom">':''}<input id="ae" type="email" placeholder="E-mail">${reg?'<select id="ar">'+ROLES.filter(r=>!API||!['cbp','cdc'].includes(r[0])).map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('')+'</select>':''}<input id="ap" type="password" inputmode="numeric" placeholder="Code secret (6 caractères minimum)"><div id="ax" class="rd"></div><button class="b" id="ag">${reg?'Créer mon compte':'Se connecter'}</button> <button class="b" id="aw">${reg?'J’ai déjà un compte':'Créer un compte'}</button>`;
- $('aw').onclick=()=>authUI(!reg);
+function authUI(reg){const A=$('auth');A.hidden=false;A.innerHTML=`<h2>SENTINEL 3D</h2><div class="cd">${reg?'Créer un compte':'Connexion'} · 1 mois d’essai gratuit</div>${reg?'<input id="an" placeholder="Nom et prénom">':''}<input id="ae" type="email" placeholder="E-mail">${reg?'<select id="ar">'+ROLES.filter(r=>r[0]!=='adm'&&(!API||!['cbp','cdc'].includes(r[0]))).map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('')+'</select>':''}<input id="ap" type="password" inputmode="numeric" placeholder="Code secret (6 caractères minimum)"><div id="ax" class="rd"></div><button class="b" id="ag">${reg?'Créer mon compte':'Se connecter'}</button> <button class="b" id="aw">${reg?'J’ai déjà un compte':'Créer un compte'}</button><div style="margin-top:16px;font-size:10px;color:var(--dim)">${API?'Cet appareil (modèle et type d’installation) est enregistré pour l’administration et les mises à jour. ':''}<button class="b" id="ad" style="opacity:.7;margin-left:4px">Administrateur</button></div>`;
+ $('aw').onclick=()=>authUI(!reg);$('ad').onclick=()=>window.SXA&&SXA.login();
  $('ag').onclick=async()=>{const em=$('ae').value.trim().toLowerCase(),pin=$('ap').value;if(API){try{const r=await api(reg?'/api/register':'/api/login',{name:$('an')?$('an').value.trim():'',email:em,role:$('ar')?$('ar').value:'',pin});tok(r.token);enter(em,r.user)}catch(e){$('ax').textContent=e.message}return}const U=ld_(LSU)||{};if(!em||pin.length<4){$('ax').textContent='E-mail et PIN (4 caractères min.) requis.';return}
   if(reg){const nm=$('an').value.trim();if(!nm){$('ax').textContent='Nom requis.';return}if(U[em]){$('ax').textContent='Compte déjà existant.';return}U[em]={n:nm,r:$('ar').value,h:hs(pin+em),d0:Date.now()};sv_(LSU,U)}
   else if(!U[em]||U[em].h!==hs(pin+em)){$('ax').textContent='Identifiants incorrects.';return}
   sv_(LSS,em);enter(em)}}
 function subUI(){const A=$('auth');A.hidden=false;A.innerHTML=`<h2>ABONNEMENT REQUIS</h2><div class="cd">Votre période d’essai (1 mois) et la période démo (15 jours) sont terminées.</div>`+PLANS.map(p=>`<div class="cd"><b>${p[0]}</b><br>${p[1]}</div>`).join('')+`<div class="cd" style="font-size:11px">Montants donnés à titre d’exemple, à définir. ${API?'Après paiement, l’abonnement est activé par l’administrateur ou automatiquement par le prestataire de paiement.':'Paiement mobile (Orange Money, MTN MoMo, Wave) : non encore branché, l’activation se fera avec un serveur.'}</div><div class="cd" id="pi"></div><button class="b" id="s1">J’ai payé · actualiser</button> <button class="b" id="s0">Se déconnecter</button>`;if(API){api('/api/me').then(r=>{$('pi').innerHTML=esc(r.pay)+'<br>Référence à indiquer : <b>'+esc(r.ref)+'</b>'}).catch(()=>{});$('s1').onclick=()=>api('/api/me').then(r=>enter(r.user.email,r.user)).catch(e=>alert(e.message))}else $('s1').hidden=true;$('s0').onclick=()=>{try{localStorage.removeItem(LSS);localStorage.removeItem('sent_tok')}catch(e){}authUI(false)}}
 function enter(em,u){me=u?{email:em,...u}:{email:em,...(ld_(LSU)||{})[em]};if(API&&u){if(enter.em!==em){enter.em=em;cp=null;if(enter.s){pjInfo();pjList()}}if(!enter.s){enter.s=1;setupSrv()}}const a=access(),d=days();$('who').textContent=me.n+' · '+rl();$('dmo').hidden=a!=='demo';if(a==='demo')$('dmo').textContent=`MODE DÉMO · ${45-d} jour(s) avant l’abonnement obligatoire · sauvegarde, DXF et envois désactivés · simulation limitée à 10 min`;
- $('tm').max=a==='demo'?10:30;if(a==='demo'&&t>10){t=10;upd()}$('bpv').hidden=!['prev','cbp','cdc'].includes(me.r);if(a==='exp')subUI();else $('auth').hidden=true}
+ $('tm').max=a==='demo'?10:30;if(a==='demo'&&t>10){t=10;upd()}$('bpv').hidden=!['prev','cbp','cdc','adm'].includes(me.r);if(a==='exp')subUI();else $('auth').hidden=true}
 $('lo').onclick=()=>{try{localStorage.removeItem(LSS);localStorage.removeItem('sent_tok')}catch(e){}authUI(false)};
 {const o=$('sv').onclick;$('sv').onclick=e=>okd()&&o(e);const p=$('dx').onchange;$('dx').onchange=e=>{if(okd())p(e);else e.target.value=''}}
 // Panneaux
@@ -381,6 +385,12 @@ async function mcS(){
  try{API=(await api('/api/ping')).ok===true}catch(e){API=false}
  if(API){try{const r=await api('/api/me');enter(r.user.email,r.user)}catch(e){authUI(true)}return}
  const se=ld_(LSS),U0=ld_(LSU)||{};if(se&&U0[se])enter(se);else authUI(true)})();
+window.SX=(()=>{const o={T,S,R,cam,$,esc,api,dl_,openM,ROLES,NAMES,NF,FH,id,fx,fy,ff,nb,bn,te,P,X,Z,bfs,sp,near,upd,rsim,layout,rebuildAll,openB,loadP,snap,setImg,mkP,calcFire,calcEx,enter,theme,cellAt,conform,plates,FL,PE,EG,d0,drawEq,stats,fire,subUI,authUI,ld_,sv_,pjInfo,pjList};
+ const gs={t:[()=>t,v=>{t=v}],W:[()=>W],H:[()=>H],CS:[()=>CS],gap:[()=>gap],pp:[()=>pp,v=>{pp=v}],eq:[()=>eq,v=>{eq=v}],IG:[()=>IG,v=>{IG=v}],G:[()=>G],mats:[()=>mats],imgs:[()=>imgs,v=>{imgs=v}],API:[()=>API],me:[()=>me],playing:[()=>playing,v=>{playing=v;$('pl').classList.toggle('on',v)}],SPD:[()=>SPD,v=>{SPD=v}],th:[()=>th,v=>{th=v}],ph:[()=>ph,v=>{ph=v}],rd:[()=>rd,v=>{rd=v}],fd:[()=>fd],K:[()=>K],KS:[()=>KS],sel:[()=>sel],N:[()=>N],cp:[()=>cp,v=>{cp=v}],EX:[()=>EX],tg:[()=>tg]};
+ for(const k in gs)Object.defineProperty(o,k,{get:gs[k][0],set:gs[k][1],enumerable:true});
+ o.setK=v=>{K=v;KS=v*.44;calcFire();rsim();upd()};o.setIG=i=>{IG=i;calcFire();rsim();upd()};
+ o.addTool=(ic,tt,fn)=>{const b=document.createElement('button');b.className='b';b.textContent=ic;b.title=tt;b.setAttribute('aria-label',tt);b.onclick=fn;$('tb').appendChild(b);return b};
+ return o})();
 layout();upd();requestAnimationFrame(loop);
 })();
-</script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
+</script><script>document.getElementById("uit").onclick=()=>{const u=document.getElementById("ui");u.classList.toggle("mini");document.documentElement.style.setProperty("--uih",u.classList.contains("mini")?"0px":u.offsetHeight+"px")};window.SENTINEL_VER="2.0.0"</script><script src="models.js"></script><script src="units.js"></script><script src="share.js"></script><script src="admin.js"></script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>

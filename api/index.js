@@ -15,7 +15,7 @@ const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 // ---- Accès base : Postgres serverless (Neon) par HTTP, ou PostgREST (Supabase) si configuré
 const DBURL = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_URL_NON_POOLING || '';
 const COL = /^[a-z_]+$/;
-const JSONC = new Set(['data', 'members']), ARRC = new Set(['member_emails']);
+const JSONC = new Set(['data', 'members', 'model', 'state', 'st', 'v']), ARRC = new Set(['member_emails']);
 const pgArr = a => '{' + a.map(x => '"' + String(x).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(',') + '}';
 const parseArr = s => { s = String(s).trim(); if (s === '{}') return []; return s.slice(1, -1).split(',').map(x => x.replace(/^"|"$/g, '').replace(/\\(.)/g, '$1')); };
 function bind(col, v, ps) {
@@ -73,6 +73,7 @@ function fixRows(r) {
       let v = row[k]; const t = types[k];
       if (v != null) {
         if ([20, 21, 23, 700, 701, 1700].includes(t)) v = Number(v);
+        else if (t === 16) v = v === true || v === 't' || v === 'true';
         else if ((t === 3802 || t === 114) && typeof v === 'string') v = JSON.parse(v);
         else if (t === 1009 && typeof v === 'string') v = parseArr(v);
       }
@@ -94,7 +95,16 @@ const SCHEMA = [
   'create index if not exists sentinel_projects_owner on sentinel_projects (owner)',
   'create index if not exists sentinel_projects_members on sentinel_projects using gin (member_emails)',
   'create table if not exists sentinel_mc (id bigint generated always as identity primary key, pid text not null, d text not null, u text not null, r text not null, t text not null)',
-  'create index if not exists sentinel_mc_pid on sentinel_mc (pid, id)'
+  'create index if not exists sentinel_mc_pid on sentinel_mc (pid, id)',
+  'create table if not exists sentinel_devices (id text primary key, email text not null default \'\', ua text not null default \'\', phone text not null default \'\', app text not null default \'web\', ver text not null default \'\', first bigint not null, last bigint not null)',
+  'create index if not exists sentinel_devices_last on sentinel_devices (last)',
+  'create table if not exists sentinel_cfg (k text primary key, v jsonb not null)',
+  'create table if not exists sentinel_pay (id bigint generated always as identity primary key, email text not null, months int not null, src text not null, note text not null default \'\', at bigint not null)',
+  "create table if not exists sentinel_sims (id text primary key, owner text not null, name text not null, members jsonb not null default '[]', member_emails text[] not null default '{}', live boolean not null default false, ver bigint not null default 0, updated bigint not null, nf int not null default 0, lastf bigint not null default 0, model jsonb not null, state jsonb)",
+  'create index if not exists sentinel_sims_owner on sentinel_sims (owner)',
+  'create index if not exists sentinel_sims_members on sentinel_sims using gin (member_emails)',
+  'create table if not exists sentinel_frames (id bigint generated always as identity primary key, sid text not null, n int not null, t bigint not null, st jsonb not null)',
+  'create index if not exists sentinel_frames_sid on sentinel_frames (sid, n)'
 ];
 let schemaOk = false;
 async function neon(payload) {
@@ -163,7 +173,7 @@ async function authUser(req) {
   const r = await q('GET', 'sentinel_sessions', { h: 'eq.' + sha(m[1]), exp: 'gt.' + Date.now(), select: 'email' });
   if (!r[0]) return null;
   const u = await getU(r[0].email);
-  return u ? { email: r[0].email, u } : null;
+  return u && !u.susp ? { email: r[0].email, u } : null;
 }
 const isAdmin = req => ADMIN && eqs(req.headers['x-admin-key'] || '', ADMIN);
 
@@ -217,6 +227,82 @@ async function body(req) {
   return b || {};
 }
 
+// ---- Configuration partagée et journal des paiements
+const getCfg = async k => { const r = await q('GET', 'sentinel_cfg', { k: 'eq.' + k, select: 'v' }); return r[0] ? r[0].v : null; };
+const setCfg = async (k, v) => { const r = await q('PATCH', 'sentinel_cfg', { k: 'eq.' + k }, { v }, REP); if (!r.length) await q('POST', 'sentinel_cfg', null, { k, v }, MIN); };
+const logPay = (email, months, src, note) => q('POST', 'sentinel_pay', null, { email, months, src, note: note || '', at: Date.now() }, MIN);
+async function admGate(req, ip) {
+  if (!ADMIN) return [503, 'Clé administrateur non configurée : ajoutez la variable ADMIN_KEY dans Vercel.'];
+  const k = 'adm' + ip;
+  if (await limited(k, 8, 9e5)) return [429, 'Trop d’essais. Réessayez dans 15 minutes.'];
+  if (isAdmin(req)) return null;
+  await hit(k); return [403, 'Clé administrateur incorrecte.'];
+}
+
+// ---- Console de commandes (manuelle, ou traduite par une IA puis validée par l'administrateur)
+const AIDE = ['aide · cette liste', 'stats · chiffres généraux', 'users [texte] · comptes (filtre facultatif)', 'online · appareils connectés (2 min)', 'devices · appareils installés',
+  'activer <email> [mois] · active l’abonnement', 'revoquer <email> · retire l’abonnement', 'role <email> <pomp|prev|cbp|cdc|arch|prop|chan>', 'suspendre <email> · reactiver <email>',
+  'supprimer <email> · supprime le compte (confirmation)', 'diffuser <texte> · message à tous les écrans', 'maj <texte> · demande de mise à jour affichée sur tous les écrans', 'retirer · efface le message en cours', 'ia <off|claude|gemini> · mode de la console'];
+const CMDS = ['aide', 'stats', 'users', 'online', 'devices', 'activer', 'revoquer', 'role', 'suspendre', 'reactiver', 'supprimer', 'diffuser', 'maj', 'retirer', 'ia'];
+async function runCmd(line, confirm) {
+  const t = String(line).trim().split(/\s+/), c = (t.shift() || '').toLowerCase(), rest = t.join(' ');
+  if (!CMDS.includes(c)) return ['Commande inconnue. Tapez « aide ».'];
+  const need = async () => { const em = (t[0] || '').toLowerCase(); const u = EMAIL.test(em) && await getU(em); return u ? [em, u] : null; };
+  if (c === 'aide') return AIDE;
+  if (c === 'stats') {
+    const us = await q('GET', 'sentinel_users', { select: 'email,data', limit: '5000' }), dv = await q('GET', 'sentinel_devices', { select: 'app,last', limit: '5000' });
+    const acc = { full: 0, demo: 0, exp: 0 }; let pd = 0; us.forEach(r => { acc[access(r.data)]++; if (paid(r.data)) pd++; });
+    return [`Comptes : ${us.length} (abonnés ${pd} · essai ${acc.full - pd} · démo ${acc.demo} · expirés ${acc.exp})`, `Appareils : ${dv.length} (APK ${dv.filter(d => d.app === 'apk').length}) · connectés maintenant : ${dv.filter(d => Date.now() - d.last < 150000).length}`];
+  }
+  if (c === 'users') {
+    const us = (await q('GET', 'sentinel_users', { select: 'email,data', limit: '2000' })).filter(r => !rest || (r.email + ' ' + r.data.n).toLowerCase().includes(rest.toLowerCase()));
+    return [us.length + ' compte(s)'].concat(us.slice(0, 40).map(r => `${r.email} · ${r.data.n} · ${r.data.r} · ${r.data.susp ? 'SUSPENDU' : paid(r.data) ? 'abonné' : access(r.data)}`));
+  }
+  if (c === 'online' || c === 'devices') {
+    const dv = await q('GET', 'sentinel_devices', { select: '*', order: 'last.desc', limit: '200' }), L = c === 'online' ? dv.filter(d => Date.now() - d.last < 150000) : dv;
+    return [L.length + ' appareil(s)'].concat(L.slice(0, 40).map(d => `${d.phone || 'inconnu'} · ${d.app} · ${d.email || 'non connecté'} · vu il y a ${Math.round((Date.now() - d.last) / 60000)} min`));
+  }
+  if (c === 'retirer') { await setCfg('notice', null); return ['Message retiré.']; }
+  if (c === 'diffuser' || c === 'maj') {
+    if (!rest) return ['Texte manquant.'];
+    await setCfg('notice', { id: Date.now(), msg: clip(rest, 500), kind: c === 'maj' ? 'update' : 'info', at: Date.now() });
+    return [c === 'maj' ? 'Demande de mise à jour diffusée à tous les appareils.' : 'Message diffusé à tous les appareils.'];
+  }
+  if (c === 'ia') { if (!['off', 'claude', 'gemini'].includes(t[0])) return ['Utilisez : ia off | ia claude | ia gemini']; await setCfg('ai', { mode: t[0] }); return ['Console : ' + (t[0] === 'off' ? 'mode manuel' : 'IA ' + t[0])]; }
+  const x = await need(); if (!x) return ['Compte introuvable (e-mail attendu en premier argument).'];
+  const [em, u] = x;
+  if (c === 'activer') { const mo = Math.min(36, Math.max(1, +t[1] || 1)); u.paid_until = Math.max(Date.now(), u.paid_until || 0) + mo * 30 * DAY; await putU(em, u); await logPay(em, mo, 'admin', 'console'); return [`${em} : abonnement actif jusqu’au ${new Date(u.paid_until).toISOString().slice(0, 10)}`]; }
+  if (c === 'revoquer') { u.paid_until = 0; await putU(em, u); return [em + ' : abonnement retiré.']; }
+  if (c === 'role') { if (!ROLES.includes(t[1])) return ['Rôle inconnu.']; u.r = t[1]; await putU(em, u); return [`${em} : rôle ${t[1]}`]; }
+  if (c === 'suspendre') { u.susp = true; await putU(em, u); await q('DELETE', 'sentinel_sessions', { email: 'eq.' + em }, undefined, MIN); return [em + ' : compte suspendu et déconnecté.']; }
+  if (c === 'reactiver') { delete u.susp; await putU(em, u); return [em + ' : compte réactivé.']; }
+  if (c === 'supprimer') {
+    if (!confirm) return ['CONFIRMATION REQUISE : supprimer définitivement ' + em];
+    await q('DELETE', 'sentinel_sessions', { email: 'eq.' + em }, undefined, MIN); await q('DELETE', 'sentinel_users', { email: 'eq.' + em }, undefined, MIN); return [em + ' : compte supprimé.'];
+  }
+  return ['Commande inconnue.'];
+}
+const AI_SYS = 'Tu es l’assistant d’administration de l’application SENTINEL 3D. Traduis la demande de l’administrateur en commandes EXACTEMENT de cette liste, sans inventer d’option :\n' + AIDE.join('\n') + '\nRéponds UNIQUEMENT avec un tableau JSON de chaînes (une commande par élément, 10 maximum), par exemple ["activer paul@x.ci 3","diffuser Réunion demain 8h"]. Si la demande est impossible avec ces commandes, réponds []. N’exécute rien : tu proposes seulement. Aucune autre phrase.';
+async function aiPlan(text) {
+  const cfg = (await getCfg('ai')) || {}, mode = cfg.mode || 'off';
+  if (mode === 'off') return { error: 'Mode manuel : activez Claude ou Gemini pour utiliser l’IA.' };
+  let out = '';
+  if (mode === 'claude') {
+    const key = process.env.ANTHROPIC_API_KEY; if (!key) return { error: 'Variable ANTHROPIC_API_KEY absente dans Vercel.' };
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 500, system: AI_SYS, messages: [{ role: 'user', content: text }] }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) return { error: 'Claude : ' + clip((j.error && j.error.message) || r.status, 160) };
+    out = ((j.content || [])[0] || {}).text || '';
+  } else {
+    const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY; if (!key) return { error: 'Variable GEMINI_API_KEY absente dans Vercel.' };
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (process.env.GEMINI_MODEL || 'gemini-2.5-flash') + ':generateContent', { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYS }] }, contents: [{ role: 'user', parts: [{ text }] }] }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) return { error: 'Gemini : ' + clip((j.error && j.error.message) || r.status, 160) };
+    out = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join('');
+  }
+  let plan = []; try { const m = /\[[\s\S]*\]/.exec(out); plan = JSON.parse(m ? m[0] : '[]'); } catch (e) { return { error: 'Réponse de l’IA illisible.' }; }
+  plan = plan.filter(x => typeof x === 'string' && CMDS.includes(x.trim().split(/\s+/)[0].toLowerCase())).slice(0, 10).map(x => clip(x, 300));
+  return { plan, provider: mode };
+}
+
 async function route(req, res) {
   const url = new URL(req.url, 'http://x'), rp = url.searchParams.get('__p'), p = (rp !== null ? '/api/' + rp : url.pathname).replace(/\/+$/, ''), m = req.method;
   const ip = clip((req.headers['x-forwarded-for'] || '').split(',')[0].trim(), 60) || 'ip';
@@ -243,23 +329,93 @@ async function route(req, res) {
     if (await limited(key, 5, 9e5)) return send(res, 429, { error: 'Trop d’essais. Réessayez dans 15 minutes.' });
     const u = await getU(email);
     if (!u || !eqs(u.h, hashPin(String(b.pin || ''), u.salt))) { await hit(key); return send(res, 401, { error: 'Identifiants incorrects.' }); }
+    if (u.susp) return send(res, 403, { error: 'Compte suspendu. Contactez l’administrateur.' });
     return send(res, 200, { token: await newSession(email), user: view(u, email) });
   }
 
-  if (p === '/api/admin/role' && m === 'POST') {
-    if (!isAdmin(req)) return send(res, 403, { error: 'Clé administrateur requise.' });
-    const b = await body(req), em = clip(b.email, 120).toLowerCase(), u = EMAIL.test(em) && await getU(em);
-    if (!u || !ROLES.includes(b.role)) return send(res, 400, { error: 'Compte ou rôle inconnu.' });
-    u.r = b.role; await putU(em, u); return send(res, 200, { ok: true });
+  // ---- Appareils : chaque installation signale sa présence et reçoit les messages de l'administrateur
+  if (p === '/api/hello' && m === 'POST') {
+    const b = await body(req), id = /^[A-Za-z0-9_-]{8,48}$/.test(String(b.id || '')) ? String(b.id) : null;
+    if (!id) return send(res, 400, { error: 'Identifiant appareil invalide.' });
+    const a0 = await authUser(req), row = { ua: clip(b.ua, 220), phone: clip(b.model, 60), app: ['apk', 'pwa', 'web'].includes(b.app) ? b.app : 'web', ver: clip(b.ver, 20), last: Date.now() };
+    if (a0) row.email = a0.email;
+    const r = await q('PATCH', 'sentinel_devices', { id: 'eq.' + id }, row, REP);
+    if (!r.length) {
+      if (await limited('dev' + ip, 30, 36e5)) return send(res, 429, { error: 'Trop d’appareils.' });
+      await hit('dev' + ip);
+      await q('POST', 'sentinel_devices', null, Object.assign({ id, email: '', first: Date.now() }, row), MIN);
+    }
+    return send(res, 200, { notice: await getCfg('notice') });
   }
-  if (p === '/api/admin/activate' || p === '/api/pay/webhook') {
-    if (m !== 'POST') return send(res, 405, { error: 'POST requis.' });
-    const ok = p === '/api/pay/webhook' ? HOOK && eqs(req.headers['x-webhook-secret'] || '', HOOK) : isAdmin(req);
-    if (!ok) return send(res, 403, { error: 'Non autorisé.' });
-    const b = await body(req), em = clip(b.email, 120).toLowerCase(), u = EMAIL.test(em) && await getU(em), mo = Math.min(36, Math.max(1, +b.months || 1));
-    if (!u) return send(res, 404, { error: 'Compte inconnu.' });
-    u.paid_until = Math.max(Date.now(), u.paid_until || 0) + mo * 30 * DAY; await putU(em, u);
-    return send(res, 200, { ok: true, paid_until: u.paid_until });
+
+  // ---- Administration (clé ADMIN_KEY, essais limités)
+  if (p.startsWith('/api/admin/') || p === '/api/pay/webhook' || p === '/api/admin') {
+    if (p !== '/api/pay/webhook') {
+      const g = await admGate(req, ip);
+      if (g) return send(res, g[0], { error: g[1] });
+    }
+    if (p === '/api/admin/check') return send(res, 200, { ok: true });
+    if (p === '/api/admin/overview' && m === 'GET') {
+      const us = await q('GET', 'sentinel_users', { select: 'email,data', limit: '2000' });
+      const dv = await q('GET', 'sentinel_devices', { select: '*', order: 'last.desc', limit: '500' });
+      const pay = await q('GET', 'sentinel_pay', { select: '*', order: 'id.desc', limit: '60' });
+      const ai = (await getCfg('ai')) || {};
+      return send(res, 200, {
+        now: Date.now(), notice: await getCfg('notice'),
+        users: us.map(r => Object.assign(view(r.data, r.email), { susp: !!r.data.susp })),
+        devices: dv, pay,
+        ai: { mode: ai.mode || 'off', claude: !!process.env.ANTHROPIC_API_KEY, gemini: !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) }
+      });
+    }
+    if (p === '/api/admin/cmd' && m === 'POST') {
+      const b = await body(req);
+      if (Array.isArray(b.cmds)) {
+        const out = [];
+        for (const c of b.cmds.slice(0, 10)) out.push({ cmd: clip(c, 300), res: await runCmd(clip(c, 300), !!b.confirm) });
+        return send(res, 200, { results: out });
+      }
+      const text = clip(b.text, 600).trim();
+      if (!text) return send(res, 400, { error: 'Commande vide.' });
+      if (b.ai) return send(res, 200, await aiPlan(text));
+      return send(res, 200, { results: [{ cmd: text, res: await runCmd(text, !!b.confirm) }] });
+    }
+    if (p === '/api/admin/role' && m === 'POST') {
+      const b = await body(req);
+      return send(res, 200, { lines: await runCmd('role ' + clip(b.email, 120) + ' ' + clip(b.role, 10), true) });
+    }
+    if (p === '/api/admin/activate' || p === '/api/pay/webhook') {
+      if (m !== 'POST') return send(res, 405, { error: 'POST requis.' });
+      if (p === '/api/pay/webhook' && !(HOOK && eqs(req.headers['x-webhook-secret'] || '', HOOK))) return send(res, 403, { error: 'Non autorisé.' });
+      const b = await body(req), em = clip(b.email, 120).toLowerCase(), u = EMAIL.test(em) && await getU(em), mo = Math.min(36, Math.max(1, +b.months || 1));
+      if (!u) return send(res, 404, { error: 'Compte inconnu.' });
+      u.paid_until = Math.max(Date.now(), u.paid_until || 0) + mo * 30 * DAY; await putU(em, u);
+      await logPay(em, mo, p === '/api/pay/webhook' ? 'prestataire' : 'admin', clip(b.note || b.ref, 120));
+      return send(res, 200, { ok: true, paid_until: u.paid_until });
+    }
+    if (p === '/api/admin/notice' && m === 'POST') {
+      const b = await body(req), msg = clip(b.msg, 500).trim();
+      if (b.clear) { await setCfg('notice', null); return send(res, 200, { ok: true }); }
+      if (!msg) return send(res, 400, { error: 'Message vide.' });
+      const n = { id: Date.now(), msg, kind: b.kind === 'update' ? 'update' : 'info', at: Date.now() };
+      await setCfg('notice', n); return send(res, 200, { ok: true, notice: n });
+    }
+    if (p === '/api/admin/ai' && m === 'POST') {
+      const b = await body(req);
+      if (!['off', 'claude', 'gemini'].includes(b.mode)) return send(res, 400, { error: 'Mode inconnu.' });
+      await setCfg('ai', { mode: b.mode }); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/projects' && m === 'GET') {
+      const rows = await q('GET', 'sentinel_projects', { select: 'id,name,owner,rev,updated', order: 'updated.desc', limit: '300' });
+      const sims = await q('GET', 'sentinel_sims', { select: 'id,name,owner,live,updated', order: 'updated.desc', limit: '300' });
+      return send(res, 200, { projects: rows, sims });
+    }
+    const ap = /^\/api\/admin\/(project|sim)\/([a-f0-9]{16})$/.exec(p);
+    if (ap && m === 'GET') {
+      const r = (await q('GET', ap[1] === 'sim' ? 'sentinel_sims' : 'sentinel_projects', { id: 'eq.' + ap[2], select: '*' }))[0];
+      if (!r) return send(res, 404, { error: 'Introuvable.' });
+      return send(res, 200, ap[1] === 'sim' ? { sim: { id: r.id, name: r.name, owner: r.owner, model: r.model, live: r.live, nf: r.nf } } : { project: { id: r.id, name: r.name, owner: r.owner, rev: r.rev, data: r.data } });
+    }
+    return send(res, 404, { error: 'Route inconnue.' });
   }
 
   const a = await authUser(req);
@@ -388,6 +544,90 @@ async function route(req, res) {
         const d = new Date().toISOString();
         await q('POST', 'sentinel_mc', null, ts.map(t => ({ pid, d, u: a.u.n, r: a.u.r, t })), MIN);
         return send(res, 200, { mc: await q('GET', 'sentinel_mc', { pid: 'eq.' + pid, select: 'id,d,u,r,t', order: 'id.desc', limit: '1000' }) });
+      }
+    }
+  }
+
+  // Simulations partagées (dossiers de simulation suivis en direct, puis rejouables)
+  const sm = /^\/api\/sims(?:\/([a-f0-9]{16}))?(?:\/(share|live|poll|frames|end))?$/.exec(p);
+  if (sm) {
+    const sid = sm[1], sub = sm[2];
+    const slvl = (r) => r.owner === a.email ? 'owner' : ((r.members || []).find(x => x.email === a.email) || {}).level || null;
+    if (!sid) {
+      if (m === 'GET') {
+        const e = a.email, rows = await q('GET', 'sentinel_sims', { select: 'id,name,owner,members,live,ver,updated', or: '(owner.eq.' + e + ',member_emails.cs.{' + e + '})', order: 'updated.desc', limit: '100' });
+        const out = []; for (const r of rows) out.push({ id: r.id, name: r.name, owner: await ownerName(r.owner), lvl: slvl(r), live: r.live && Date.now() - r.ver < 20000, ver: r.ver, updated: r.updated });
+        return send(res, 200, { sims: out });
+      }
+      if (m === 'POST') {
+        if (!write()) return send(res, 403, { error: 'Mode démo : simulations partagées réservées aux abonnés.' });
+        const mine = await q('GET', 'sentinel_sims', { owner: 'eq.' + a.email, select: 'id', limit: '31' });
+        if (mine.length >= 30) return send(res, 400, { error: 'Limite de 30 dossiers de simulation atteinte.' });
+        const b = await body(req), name = clip(b.name, 100).trim();
+        if (!name) return send(res, 400, { error: 'Nom du dossier requis.' });
+        if (!validData(b.model)) return send(res, 400, { error: 'Maquette invalide ou trop volumineuse.' });
+        const id = crypto.randomBytes(8).toString('hex'), now = Date.now();
+        await q('POST', 'sentinel_sims', null, { id, owner: a.email, name, members: [], member_emails: [], live: false, ver: 0, updated: now, nf: 0, lastf: 0, model: b.model }, MIN);
+        return send(res, 200, { sim: { id, name, lvl: 'owner' } });
+      }
+    } else {
+      const r = (await q('GET', 'sentinel_sims', { id: 'eq.' + sid, select: '*' }))[0], l = r && slvl(r);
+      if (!r || !l) return send(res, 404, { error: 'Simulation introuvable.' });
+      if (!sub) {
+        if (m === 'GET') return send(res, 200, { sim: { id: r.id, name: r.name, owner: await ownerName(r.owner), lvl: l, model: r.model, live: r.live && Date.now() - r.ver < 20000, ver: r.ver, nf: r.nf, state: r.state, members: l === 'owner' ? r.members : undefined } });
+        if (m === 'PUT') {
+          if (l === 'view' || !write()) return send(res, 403, { error: 'Modification non autorisée.' });
+          const b = await body(req), upd = { updated: Date.now() };
+          if (b.name) upd.name = clip(b.name, 100);
+          if (b.model) { if (!validData(b.model)) return send(res, 400, { error: 'Maquette invalide.' }); upd.model = b.model; }
+          await q('PATCH', 'sentinel_sims', { id: 'eq.' + sid }, upd, MIN); return send(res, 200, { ok: true });
+        }
+        if (m === 'DELETE') {
+          if (l !== 'owner') return send(res, 403, { error: 'Réservé au propriétaire du dossier.' });
+          await q('DELETE', 'sentinel_frames', { sid: 'eq.' + sid }, undefined, MIN);
+          await q('DELETE', 'sentinel_sims', { id: 'eq.' + sid }, undefined, MIN); return send(res, 200, { ok: true });
+        }
+      }
+      if (sub === 'live' && m === 'POST') {
+        if (l === 'view' || !write()) return send(res, 403, { error: 'Seul l’organisateur peut diffuser.' });
+        const b = await body(req), st = b.state;
+        if (!st || typeof st !== 'object' || JSON.stringify(st).length > 90000) return send(res, 400, { error: 'État invalide ou trop volumineux.' });
+        const now = Date.now(), upd = { state: st, live: true, ver: now, updated: now };
+        if (now - r.lastf >= 5000 && r.nf < 2000) { await q('POST', 'sentinel_frames', null, { sid, n: r.nf, t: now, st }, MIN); upd.nf = r.nf + 1; upd.lastf = now; }
+        await q('PATCH', 'sentinel_sims', { id: 'eq.' + sid }, upd, MIN);
+        return send(res, 200, { ok: true, ver: now });
+      }
+      if (sub === 'end' && m === 'POST') {
+        if (l === 'view') return send(res, 403, { error: 'Non autorisé.' });
+        await q('PATCH', 'sentinel_sims', { id: 'eq.' + sid }, { live: false }, MIN); return send(res, 200, { ok: true });
+      }
+      if (sub === 'poll' && m === 'POST') {
+        const b = await body(req);
+        return send(res, 200, { live: r.live && Date.now() - r.ver < 20000, ver: r.ver, nf: r.nf, state: +b.since === r.ver ? undefined : r.state });
+      }
+      if (sub === 'frames' && m === 'POST') {
+        const b = await body(req), from = Math.max(0, +b.from || 0);
+        const rows = await q('GET', 'sentinel_frames', { sid: 'eq.' + sid, n: 'gt.' + (from - 1), select: 'n,t,st', order: 'n.asc', limit: '120' });
+        return send(res, 200, { frames: rows, nf: r.nf });
+      }
+      if (sub === 'share' && m === 'POST') {
+        if (l !== 'owner') return send(res, 403, { error: 'Réservé au propriétaire du dossier.' });
+        if (!write()) return send(res, 403, { error: 'Mode démo : partage réservé aux abonnés.' });
+        if (await limited('shr' + a.email, 30, 36e5)) return send(res, 429, { error: 'Trop de tentatives de partage.' });
+        await hit('shr' + a.email);
+        const b = await body(req), em = clip(b.email, 120).trim().toLowerCase();
+        if (!['edit', 'view', 'remove'].includes(b.level)) return send(res, 400, { error: 'Niveau inconnu.' });
+        if (!EMAIL.test(em)) return send(res, 400, { error: 'E-mail invalide.' });
+        if (em === a.email) return send(res, 400, { error: 'Vous êtes déjà propriétaire.' });
+        let ms = (r.members || []).slice();
+        if (b.level === 'remove') ms = ms.filter(x => x.email !== em);
+        else {
+          if (!(await getU(em))) return send(res, 404, { error: 'Aucun compte avec cet e-mail. La personne doit d’abord créer son compte.' });
+          const x = ms.find(y => y.email === em);
+          if (x) x.level = b.level; else if (ms.length >= 50) return send(res, 400, { error: 'Limite de 50 invités.' }); else ms.push({ email: em, level: b.level });
+        }
+        await q('PATCH', 'sentinel_sims', { id: 'eq.' + sid }, { members: ms, member_emails: ms.map(x => x.email) }, MIN);
+        return send(res, 200, { members: ms });
       }
     }
   }
