@@ -5,7 +5,7 @@ window.SXE = (() => {
   const site = () => X.D.site || (X.D.site = { roads: [], objs: [], notes: '' });
   let grp = null, meshes = new Map(), sel = null, pend = null, ang = 0, mv = null, aim = null, ring = null;
   const PL = { t: 0, playing: false, T: 0 };
-  let vis = false, uid = 1;
+  let vis = false, uid = 1; const HK = { rebuild: [], tap: [], tick: [], vis: [], tool: [] };
 
   // ───────── Matériaux et briques ─────────
   const MC = {}, mat = (c, o) => { const k = c + JSON.stringify(o || {}); return MC[k] || (MC[k] = new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .8, metalness: 0 }, o || {}))); };
@@ -25,7 +25,7 @@ window.SXE = (() => {
     bx(g, L, H * .42, W, 0, .28, 0, c, o); bx(g, L * .52, H * .34, W * .92, -L * .06, .28 + H * .42, 0, c, o); bx(g, L * .52 + .02, H * .22, W * .92 + .02, -L * .06, .28 + H * .47, 0, 0x24323f, GL);
     [[.31, 1], [-.31, 1], [.31, -1], [-.31, -1]].forEach(([a, b]) => wheel(g, .32, L * a, b * W / 2)); bx(g, .06, .16, W * .8, L / 2, .5, 0, 0xfff2b8, { emissive: 0x665500 }); bx(g, .06, .16, W * .8, -L / 2, .5, 0, 0xb71c1c, { emissive: 0x330000 });
   }
-  const person = (g, c, s) => { const p = new T.Group(); bx(p, .26, .8, .2, 0, .8, 0, 0x2f3d55); bx(p, .38, .62, .22, 0, 1.0 + .22, 0, c); sp(p, .12, 0, 1.78, 0, 0xc68642); p.scale.setScalar(s || 1); g.add(p); };
+  const person = (g, c, s) => { const p = new T.Group(); bx(p, .26, .8, .2, 0, 0, 0, 0x2f3d55); bx(p, .38, .62, .22, 0, .8, 0, c); sp(p, .12, 0, 1.58, 0, 0xc68642); p.scale.setScalar(s || 1); g.add(p); return p; };
 
   // ───────── Catalogue ─────────
   const B = {
@@ -80,16 +80,25 @@ window.SXE = (() => {
   ];
   const BY = {}; CAT.forEach(([c, l]) => l.forEach(([id, n, ic, r]) => BY[id] = { id, n, ic, r, cat: c }));
   const VEH = new Set(['voiture', 'suv', 'taxi', 'gbaka', 'camion', 'bus', 'moto', 'ambulance', 'pompier', 'citerne']);
-  const RD = { rue2: { w: 7, c: 0x3b3f44, mk: 1, h: .02, n: 'Rue' }, rue4: { w: 14, c: 0x363a3f, mk: 2, h: .02, n: 'Route 4 voies' }, piste: { w: 4.5, c: 0xb4845a, mk: 0, h: .015, n: 'Piste' }, trottoir: { w: 1.8, c: 0xb9b5ab, mk: 0, h: .14, n: 'Trottoir' } };
+  const RD = { rue2: { w: 7, c: 0x3b3f44, mk: 1, h: .02, n: 'Rue' }, rue4: { w: 14, c: 0x363a3f, mk: 2, h: .02, n: 'Route 4 voies' }, piste: { w: 4.5, c: 0xb4845a, mk: 0, h: .015, n: 'Piste' }, trottoir: { w: 1.8, c: 0xb9b5ab, mk: 0, h: .14, n: 'Trottoir' }, autoroute: { w: 22, c: 0x33373b, mk: 2, h: .02, n: 'Autoroute' }, fleuve: { w: 30, c: 0x2f7fae, mk: 0, h: -.02, n: 'Fleuve', water: 1 } };
 
   // ───────── Construction de la scène ─────────
+  let WM = null;
+  function waterMat() { if (WM) return WM; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#2a76a6'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 160; i++) { x.strokeStyle = `rgba(255,255,255,${.04 + (i % 7) * .012})`; x.lineWidth = 1.5; x.beginPath(); const px = (i * 53) % 128, py = (i * 29) % 128; x.moveTo(px, py); x.quadraticCurveTo(px + 8, py - 4, px + 16, py); x.stroke(); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(30, 30); WM = new T.MeshStandardMaterial({ map: t, color: 0xbfe6ff, roughness: .12, metalness: .35, transparent: true, opacity: .93 }); return WM; }
+  const WC = { mer: 0x1d6aa0, lagune: 0x3b8f9e, lac: 0x2c7cb0 };
+  function waterMesh(w, i) {
+    const g = new T.Group(), sh = new T.Shape(); w.pts.forEach((p, k) => k ? sh.lineTo(p[0], -p[1]) : sh.moveTo(p[0], -p[1])); sh.closePath();
+    const m = new T.Mesh(new T.ShapeGeometry(sh), waterMat()); m.rotation.x = -PI / 2; m.position.y = -.04 + i * .001; m.receiveShadow = true; g.add(m);
+    const tint = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: WC[w.type] || 0x2c7cb0, transparent: true, opacity: .35 })); tint.rotation.x = -PI / 2; tint.position.y = -.035 + i * .001; g.add(tint);
+    return g;
+  }
   function roadMesh(r, i) {
     const g = new T.Group(), d = RD[r.type] || RD.rue2, P = r.pts, y = d.h + i * .002;
-    const slab = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < .05) return; const m = new T.Mesh(new T.BoxGeometry(L, .2, d.w), mat(d.c, { roughness: .95 })); m.position.set((a[0] + b[0]) / 2, y - .1, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(dz, dx); m.receiveShadow = true; g.add(m);
+    const slab = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < .05) return; const m = new T.Mesh(new T.BoxGeometry(L, .2, d.w), d.water ? waterMat() : mat(d.c, { roughness: .95 })); m.position.set((a[0] + b[0]) / 2, y - .1, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(dz, dx); m.receiveShadow = true; g.add(m);
       if (d.mk) { const n = Math.floor(L / 3); for (let k = 0; k < n; k++) { const t = (k + .5) / n, mk = new T.Mesh(new T.BoxGeometry(d.mk === 2 ? 3 : 1.6, .02, d.mk === 2 ? .4 : .16), mat(d.mk === 2 ? 0xffd600 : 0xf4f4f4, { roughness: .7 })); mk.position.set(a[0] + dx * t, y + .012, a[1] + dz * t); mk.rotation.y = m.rotation.y; g.add(mk); }
         [-1, 1].forEach(s => { const e = new T.Mesh(new T.BoxGeometry(L, .02, .14), mat(0xf4f4f4)); const ox = -Math.sin(m.rotation.y) * 0, nx = Math.sin(-m.rotation.y), nz = Math.cos(-m.rotation.y); e.position.set((a[0] + b[0]) / 2 + (-dz / L) * (d.w / 2 - .35) * s, y + .012, (a[1] + b[1]) / 2 + (dx / L) * (d.w / 2 - .35) * s); e.rotation.y = m.rotation.y; g.add(e); }); } };
     for (let k = 0; k < P.length - 1; k++) slab(P[k], P[k + 1]);
-    P.forEach((p, k) => { if (k && k < P.length - 1 || true) { const c = new T.Mesh(new T.CylinderGeometry(d.w / 2, d.w / 2, .2, 20), mat(d.c, { roughness: .95 })); c.position.set(p[0], y - .1, p[1]); c.receiveShadow = true; g.add(c); } });
+    P.forEach((p, k) => { if (k && k < P.length - 1 || true) { const c = new T.Mesh(new T.CylinderGeometry(d.w / 2, d.w / 2, .2, 20), d.water ? waterMat() : mat(d.c, { roughness: .95 })); c.position.set(p[0], y - .1, p[1]); c.receiveShadow = true; g.add(c); } });
     return g;
   }
   function objMesh(o) {
@@ -100,8 +109,9 @@ window.SXE = (() => {
   function rebuild() {
     if (!grp) { grp = new T.Group(); SX.S.add(grp); }
     while (grp.children.length) grp.remove(grp.children[0]); meshes.clear();
-    const s = site(); s.roads.forEach((r, i) => grp.add(roadMesh(r, i)));
-    if (pend && pend.pts.length) { const t = roadMesh({ type: pend.type, pts: pend.pts.concat(aim ? [aim] : []) }, 40); grp.add(t); }
+    const s = site(); (s.waters || []).forEach((w, i) => grp.add(waterMesh(w, i))); s.roads.forEach((r, i) => grp.add(roadMesh(r, i)));
+    HK.rebuild.forEach(f => { try { f(grp, s); } catch (er) { console.error(er); } });
+    if (pend && pend.pts.length) { if (pend.water) { if (pend.pts.length > 2) grp.add(waterMesh({ type: pend.type, pts: pend.pts }, 40)); pend.pts.forEach(p => { const k = new T.Mesh(new T.SphereGeometry(.8, 8, 6), new T.MeshBasicMaterial({ color: 0x00e5ff })); k.position.set(p[0], .5, p[1]); grp.add(k); }); } else grp.add(roadMesh({ type: pend.type, pts: pend.pts }, 40)); }
     s.objs.forEach(o => { o.id = o.id || uid++; const m = objMesh(o); meshes.set(o.id, m); grp.add(m); });
     uid = Math.max(uid, ...s.objs.map(o => o.id || 0), 0) + 1; ring = null;
     grp.visible = vis; calcT(); poseAll();
@@ -121,7 +131,8 @@ window.SXE = (() => {
   function tick(now, dt) {
     if (!vis) return; const s = now / 1000;
     if (PL.playing) { PL.t += dt; if (PL.t >= PL.T) { PL.t = PL.T; PL.playing = false; bar(); } slider(); poseAll(); }
-    grp.traverse(c => { const u = c.userData; if (u.fl != null) { const k = 1 + .25 * Math.sin(s * 12 + u.fl * 2) + .1 * Math.sin(s * 23 + u.fl); c.scale.set(1, k, 1); } if (u.sm != null) { const ph = (s * .35 + u.sm / 6) % 1; c.position.y = ph * 8; c.position.x = Math.sin(ph * 5 + u.sm) * 1.1; c.scale.setScalar(.6 + ph * 2.4); c.material.opacity = .5 * (1 - ph); } });
+    HK.tick.forEach(f => f(now, dt)); if (WM) WM.map.offset.set(s * .004, s * .003);
+    grp.traverse(c => { const u = c.userData; if (u.rot) c.rotation.y += dt * 22; if (u.jt != null) { const k = (s * 1.1 + u.jt / 14) % 1; c.position.set(k * u.jl, 1.3 + 3.2 * k - 4.6 * k * k, 0); c.scale.setScalar(.7 + k * .9); c.material.opacity = .85 - .5 * k; } if (u.fl != null) { const k = 1 + .25 * Math.sin(s * 12 + u.fl * 2) + .1 * Math.sin(s * 23 + u.fl); c.scale.set(1, k, 1); } if (u.sm != null) { const ph = (s * .35 + u.sm / 6) % 1; c.position.y = ph * 8; c.position.x = Math.sin(ph * 5 + u.sm) * 1.1; c.scale.setScalar(.6 + ph * 2.4); c.material.opacity = .5 * (1 - ph); } });
     site().objs.forEach(o => { if (o.k === 'impact' && o.at != null) { const m = meshes.get(o.id); if (m) { const d = PL.t - o.at; m.scale.setScalar((o.s || 1) * (d >= 0 && d < 1.5 ? 1 + .4 * Math.sin(d * 14) : 1)); } } });
   }
   const preP = SX.pre; SX.pre = (n, dt) => { try { tick(n, dt); } catch (e) { console.error(e); } if (preP) preP(n, dt); };
@@ -135,15 +146,18 @@ window.SXE = (() => {
     if (!(window.SXR && SXR.real)) { SXR.setReal(true); if (!SXR.real) return true; }
     const g = ground(e); if (!g) return true; const id = X.tool.slice(5), s = site();
     if (mv) { X.push(); const o = mv; mv = null; if (o.p && o._dest) { o.p.x = g[0]; o.p.z = g[1]; delete o._dest; } else { o.x = g[0]; o.z = g[1]; } rebuild(); panel(); return true; }
+    for (const h of HK.tap) { let r = false; try { r = h(id, g, e); } catch (er) { console.error(er); } if (r) return true; }
+    if (id.startsWith('water:')) { const type = id.slice(6); if (!pend || pend.type !== type) pend = { type, pts: [], water: 1 }; pend.pts.push(g); rebuild(); panel(); X.hint('Touchez les points du rivage — « Terminer » pour fermer le plan d’eau'); return true; }
     if (id.startsWith('road:')) { const type = id.slice(5); if (!pend || pend.type !== type) pend = { type, pts: [] }; const last = pend.pts[pend.pts.length - 1]; if (last && Math.hypot(last[0] - g[0], last[1] - g[1]) < 1.2) { endRoad(); return true; } pend.pts.push(g); rebuild(); panel(); X.hint('Touchez le point suivant — « Terminer » pour finir'); return true; }
     if (id === 'select') { let best = null, bd = 1e9; s.objs.forEach(o => { const p = pose(o, PL.t), d = Math.hypot(p.x - g[0], p.z - g[1]), r = Math.max(1.8, (BY[o.k] ? BY[o.k].r : 1) * (o.s || 1) + .8); if (d < r && d < bd) { bd = d; best = o; } }); select(best); return true; }
-    if (id === 'erase') { let best = null, bd = 1e9; s.objs.forEach(o => { const d = Math.hypot(o.x - g[0], o.z - g[1]); if (d < 3 && d < bd) { bd = d; best = o; } }); if (best) { X.push(); s.objs.splice(s.objs.indexOf(best), 1); if (sel === best) sel = null; rebuild(); panel(); } else { for (let i = s.roads.length - 1; i >= 0; i--) { const r = s.roads[i], w = (RD[r.type] || RD.rue2).w / 2; if (r.pts.some((p, k) => k < r.pts.length - 1 && distSeg(g, p, r.pts[k + 1]) < w)) { X.push(); s.roads.splice(i, 1); rebuild(); break; } } } return true; }
+    if (id === 'erase') { let best = null, bd = 1e9; s.objs.forEach(o => { const d = Math.hypot(o.x - g[0], o.z - g[1]); if (d < 3 && d < bd) { bd = d; best = o; } }); if (best) { X.push(); s.objs.splice(s.objs.indexOf(best), 1); if (sel === best) sel = null; rebuild(); panel(); } else { for (let i = (s.waters || []).length - 1; i >= 0; i--) { if (inPoly(g, s.waters[i].pts)) { X.push(); s.waters.splice(i, 1); rebuild(); return true; } } for (let i = s.roads.length - 1; i >= 0; i--) { const r = s.roads[i], w = (RD[r.type] || RD.rue2).w / 2; if (r.pts.some((p, k) => k < r.pts.length - 1 && distSeg(g, p, r.pts[k + 1]) < w)) { X.push(); s.roads.splice(i, 1); rebuild(); break; } } } return true; }
     if (BY[id]) { X.push(); const o = { id: uid++, k: id, x: g[0], z: g[1], a: ang, s: 1 }; if (id === 'impact') o.at = 0; s.objs.push(o); sel = o; rebuild(); panel(); return true; }
     return true;
   }
+  const inPoly = (p, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
   const distSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
   const prevTap = SX.onTap; SX.onTap = e => { if (onTap(e)) return true; return prevTap ? prevTap(e) : false; };
-  function endRoad() { if (pend && pend.pts.length > 1) { X.push(); site().roads.push({ type: pend.type, pts: pend.pts.slice() }); } pend = null; rebuild(); panel(); }
+  function endRoad() { if (pend && pend.water) { if (pend.pts.length > 2) { X.push(); (site().waters || (site().waters = [])).push({ type: pend.type, pts: pend.pts.slice() }); } } else if (pend && pend.pts.length > 1) { X.push(); site().roads.push({ type: pend.type, pts: pend.pts.slice() }); } pend = null; rebuild(); panel(); }
   function select(o) {
     sel = o; if (grp) { if (ring) grp.remove(ring); ring = null; if (o) { ring = new T.Mesh(new T.TorusGeometry(Math.max(1.2, (BY[o.k] ? BY[o.k].r : 1) * (o.s || 1)), .08, 8, 30), new T.MeshBasicMaterial({ color: 0x00e5ff })); ring.rotation.x = PI / 2; grp.add(ring); } } poseAll(); panel();
   }
@@ -158,7 +172,7 @@ window.SXE = (() => {
     let d = el('s5se', 'position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw;pointer-events:auto;bottom:calc(' + h + ' + 66px)');
     d.style.bottom = 'calc(' + h + ' + 66px)'; d.innerHTML = ''; if (!SXD.on) { d.remove(); return; }
     const add = (t, fn, title) => { const b = document.createElement('button'); b.className = 's5btn'; b.style.cssText = 'min-width:44px;height:42px;padding:0 10px;font-size:14px'; b.innerHTML = t; b.title = title || ''; b.onclick = fn; d.appendChild(b); return b; };
-    if (pend && pend.pts.length) { add('✔ Terminer la route', endRoad); add('↶ Point', () => { pend.pts.pop(); rebuild(); panel(); }); add('✕', () => { pend = null; rebuild(); panel(); }); return; }
+    if (pend && pend.pts.length) { add(pend.water ? '✔ Terminer le plan d’eau' : '✔ Terminer la route', endRoad); add('↶ Point', () => { pend.pts.pop(); rebuild(); panel(); }); add('✕', () => { pend = null; rebuild(); panel(); }); return; }
     if (!sel) { if (isSite() && X.tool !== 'site:select' && !X.tool.startsWith('site:road')) { add('⟲ 15°', () => { ang -= PI / 12; X.hint('Orientation ' + Math.round(-ang * 180 / PI) + '°'); }, 'Orienter le prochain objet'); add('⟳ 15°', () => { ang += PI / 12; X.hint('Orientation ' + Math.round(-ang * 180 / PI) + '°'); }); } return; }
     const o = sel, isV = VEH.has(o.k);
     add('⟲', () => { X.push(); o.a = (o.a || 0) - PI / 12; if (o.p) o.p.a = (o.p.a != null ? o.p.a : o.a) - PI / 12; rebuild(); select(o); }, 'Pivoter à gauche');
@@ -188,6 +202,8 @@ window.SXE = (() => {
 
   // ───────── Scènes prêtes à l’emploi ─────────
   function ext() { return [SX.W * SX.CS / 2, SX.H * SX.CS / 2]; }
+  const CUSTOM = {}, CT = [['carrefour', 'Accident de carrefour', 'Voiture, 4×4, moto, incendie, secours en route'], ['ecole', 'École et rue', 'Passage piéton, écoliers, ralentisseurs, minibus'], ['quartier', 'Quartier de maisons', 'Rue, maisons, boutique, borne d’incendie'], ['citerne', 'Camion-citerne renversé', 'Fuite, flammes, station-service, périmètre']];
+  function addScene(id, title, sub, fn) { CUSTOM[id] = fn; CT.push([id, title, sub]); }
   function scene(name) {
     X.push(); const s = site(), [hw, hh] = ext(), z0 = hh + 11, o = (k, x, z, a, extra) => s.objs.push(Object.assign({ id: uid++, k, x, z, a: a || 0, s: 1 }, extra || {}));
     const road = (type, pts) => s.roads.push({ type, pts });
@@ -202,17 +218,14 @@ window.SXE = (() => {
       o('ecole', hw + 40, z0 - 24, 0); o('panneauecole', hw + 14, z0 - 6.4, 0); o('passage', hw + 30, z0, 0); o('dosdane', hw + 24, z0, 0); o('dosdane', hw + 36, z0, 0); for (let i = 0; i < 6; i++) o(i % 2 ? 'ecolier' : 'enfant', hw + 28 + i * .9, z0 - 7 + (i % 3) * .6, i); o('gbaka', hw + 8, z0 + 1.8, 0, { p: { x: hw + 60, z: z0 + 1.8, v: 30, d: 0 } }); o('abribus', hw + 6, z0 - 8.4, 0); o('mur', hw + 40, z0 - 12, 0);
     } else if (name === 'quartier') {
       for (let i = 0; i < 4; i++) { o('maison', hw + 14 + i * 14, z0 - 18, 0); o('arbre', hw + 9 + i * 14, z0 - 10); o('palmier', hw + 19 + i * 14, z0 - 9.5); } o('villa', hw + 20, z0 + 22, PI); o('boutique', hw + 52, z0 + 16, PI); o('borne', hw + 30, z0 - 7); o('poteau', hw + 26, z0 - 6.8); o('voiture', hw + 10, z0 + 1.8, 0); o('taxi', hw + 36, z0 - 1.8, PI);
+    } else if (CUSTOM[name]) { CUSTOM[name](o, road, s, hw, hh, z0);
     } else if (name === 'citerne') {
       const cx = hw + 20; o('citerne', cx, z0 + 1.8, 0, { roll: 1, a: .15, fire: { at: 1 } }); o('station', hw + 40, z0 - 20, 0); o('voiture', cx - 12, z0 - 1.8, PI, { p: { x: cx - 5, z: z0 - 1.8, v: 60, d: 0 } }); o('impact', cx - 3, z0 + 1, 0, { at: 1 }); o('flamme', cx + 1, z0 + 1.8, 0, {}); o('ruban', cx - 14, z0 + 5, 0); o('pompier', cx + 50, z0 + 1.8, PI, { p: { x: cx + 12, z: z0 + 1.8, v: 40, d: 6 } }); o('borne', cx + 10, z0 - 6.5);
     }
     sel = null; rebuild(); bar(); panel(); SX.rd = Math.max(SX.rd, 70); X.hint('Scène « ' + name + ' » créée — rejouez le scénario avec ▶');
   }
   function scenes() {
-    const m = document.createElement('div'); m.id = 's5new'; m.innerHTML = `<div class="s5card"><button class="s5x" id="nx">✕</button><h2>Scènes de site</h2><div class="s5tp">
-      <button data-s="carrefour">Accident de carrefour<small>Voiture, 4×4, moto, incendie, secours en route</small></button>
-      <button data-s="ecole">École et rue<small>Passage piéton, écoliers, ralentisseurs, minibus</small></button>
-      <button data-s="quartier">Quartier de maisons<small>Rue, maisons, boutique, borne d’incendie</small></button>
-      <button data-s="citerne">Camion-citerne renversé<small>Fuite, flammes, station-service, périmètre</small></button></div><p class="s5n">Les objets sont posés autour du bâtiment du studio ; vous pouvez ensuite les déplacer, les pivoter ou changer les vitesses.</p></div>`;
+    const m = document.createElement('div'); m.id = 's5new'; m.innerHTML = `<div class="s5card" style="max-height:92vh;overflow:auto"><button class="s5x" id="nx">✕</button><h2>Scènes de site</h2><div class="s5tp">${CT.map(([i, t, d]) => `<button data-s="${i}">${t}<small>${d}</small></button>`).join('')}</div><p class="s5n">Les objets sont posés autour du bâtiment du studio ; vous pouvez ensuite les déplacer, les pivoter ou changer les vitesses.</p></div>`;
     document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; m.querySelector('#nx').onclick = () => m.remove();
     m.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { m.remove(); if (!SXR.real) SXR.setReal(true); scene(b.dataset.s); });
   }
@@ -227,16 +240,17 @@ window.SXE = (() => {
     document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; m.querySelector('#nx').onclick = () => m.remove();
     m.querySelector('#fo').onclick = () => {
       s.notes = m.querySelector('#fn').value; SX.R.render(SX.S, SX.cam); const img = SX.R.domElement.toDataURL('image/jpeg', .85), esc = SX.esc;
-      const rows = s.objs.filter(o => BY[o.k]).map(o => `<tr><td>${esc(BY[o.k].n)}</td><td>${o.x.toFixed(1)} ; ${o.z.toFixed(1)}</td><td>${o.p ? o.p.v + ' km/h' : '—'}</td><td>${o.p ? (o.p.d || 0) + ' s' : '—'}</td><td>${o.k === 'impact' ? (o.at || 0) + ' s' : o.fire ? 'feu à ' + (o.fire.at || 0) + ' s' : o.roll ? 'renversé' : ''}</td></tr>`).join('');
+      const rows = s.objs.filter(o => BY[o.k]).map(o => `<tr><td>${esc(BY[o.k].n)}</td><td>${o.x.toFixed(1)} ; ${o.z.toFixed(1)}${window.SXG && SXG.ll(o.x, o.z) ? '<br>GPS ' + SXG.ll(o.x, o.z) : ''}</td><td>${o.p ? o.p.v + ' km/h' : '—'}</td><td>${o.p ? (o.p.d || 0) + ' s' : '—'}</td><td>${o.k === 'impact' ? (o.at || 0) + ' s' : o.fire ? 'feu à ' + (o.fire.at || 0) + ' s' : o.roll ? 'renversé' : ''}</td></tr>`).join('');
       const h = `<!doctype html><meta charset="utf-8"><title>${esc(m.querySelector('#ft').value)}</title><body style="font:14px system-ui;max-width:860px;margin:24px auto;padding:0 16px;color:#111"><h1 style="margin:0">${esc(m.querySelector('#ft').value)}</h1><p>${esc(m.querySelector('#fl').value)} · ${esc(m.querySelector('#fd').value)} · Sentinelle 5D</p><img src="${img}" style="width:100%;border-radius:8px"><h2>Circonstances</h2><p style="white-space:pre-wrap">${esc(s.notes)}</p><h2>Éléments</h2><table border="1" cellpadding="6" style="border-collapse:collapse;width:100%"><tr><th>Élément</th><th>Position (m)</th><th>Vitesse</th><th>Départ</th><th>Événement</th></tr>${rows}</table><p style="color:#666;font-size:12px">Reconstitution indicative réalisée avec Sentinelle 5D. Elle ne remplace ni une expertise ni un procès-verbal.</p></body>`;
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([h], { type: 'text/html' })); a.download = 'fiche-reconstitution-sentinelle-5d.html'; a.click(); m.remove();
     };
   }
 
   // ───────── Intégration au studio ─────────
-  function setVis(v) { vis = v; if (!v) { SXPAN.x = 0; SXPAN.z = 0; } if (grp) grp.visible = v; if (!v) { sel = null; pend = null; } rebuild(); bar(); panel(); }
-  function tools(cat) { const c = CAT.find(x => x[0] === cat) || CAT[0]; const a = c[1].map(([id, n, ic]) => ({ id: 'site:' + id, n, ic })); if (cat === 'Routes') a.push({ id: 'site:erase', n: 'Gomme', ic: '🧽' }); return [{ id: 'site:select', n: 'Sélection', ic: '👆' }].concat(a); }
-  function onTool(t) { if (!(window.SXR && SXR.real)) SXR.setReal(true); sel = null; pend = null; mv = null; rebuild(); panel(); bar(); }
+  function setVis(v) { vis = v; HK.vis.forEach(f => f(v)); if (!v) { SXPAN.x = 0; SXPAN.z = 0; } if (grp) grp.visible = v; if (!v) { sel = null; pend = null; } rebuild(); bar(); panel(); }
+  function tools(cat) { const c = CAT.find(x => x[0] === cat) || CAT[0]; const a = c[1].map(([id, n, ic]) => ({ id: 'site:' + id, n, ic })); if (cat === 'Routes' || cat === 'Eau') a.push({ id: 'site:erase', n: 'Gomme', ic: '🧽' }); return [{ id: 'site:select', n: 'Sélection', ic: '👆' }].concat(a); }
+  function onTool(t) { for (const f of (HK.tool || [])) { if (f(t)) return; } if (!(window.SXR && SXR.real)) SXR.setReal(true); sel = null; pend = null; mv = null; rebuild(); panel(); bar(); }
+  function register(cat, id, n, ic, r, fn, veh) { B[id] = fn; BY[id] = { id, n, ic, r, cat }; if (veh) VEH.add(id); let c = CAT.find(x => x[0] === cat); if (!c) { c = [cat, []]; CAT.splice(Math.max(0, CAT.length - 1), 0, c); } c[1].push([id, n, ic, r]); }
   window.SXPAN = window.SXPAN || { x: 0, z: 0 };
   function focus(mode) {
     const s = site(); let pts = [];
@@ -244,5 +258,5 @@ window.SXE = (() => {
     if (!pts.length) { SXPAN.x = 0; SXPAN.z = 0; return; }
     SXPAN.x = pts.reduce((a, p) => a + p[0], 0) / pts.length; SXPAN.z = pts.reduce((a, p) => a + p[1], 0) / pts.length; if (mode === 'scene') SX.rd = 40;
   }
-  return { focus, tools, cats: CAT.map(c => c[0]), onTool, rebuild, setVis, panel, bar, scenes, fiche, scene, onSelectClear: () => select(null), BY, CAT, PL, get active() { return vis; } };
+  return { register, addScene, HK, H: { T, bx, cy, sp, roof, car, person, wheel, mat, waterMat, std: mat }, get group() { return grp; }, site, get vis() { return vis; }, rebuild, select, focus, tools, get cats() { return CAT.map(c => c[0]); }, onTool, rebuild, setVis, panel, bar, scenes, fiche, scene, onSelectClear: () => select(null), BY, CAT, PL, get active() { return vis; } };
 })();

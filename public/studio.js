@@ -535,6 +535,7 @@ window.SXD = (() => {
     { id: 's5test', ic: '🔥', n: 'Test de résistance au feu', fn: () => showReport(runTest(+(localStorage.getItem('s5req') || 60))) },
     ...(window.SXR ? [{ id: 's5sc', ic: '📱', n: 'Scanner une pièce', fn: SXR.scan }, { id: 's5ip', ic: '🗺️', n: 'Importer un plan d’étage', fn: SXR.importPlan }, { id: 's5ia', ic: '✨', n: 'Assistant IA', fn: SXR.assistant }] : []),
     ...(window.SXE ? [{ id: 's5sites', ic: '🛣️', n: 'Scènes de site (accident, école…)', fn: () => { if (SXR.gate('Site et reconstitution')) SXE.scenes(); } }, { id: 's5fiche', ic: '📋', n: 'Fiche de reconstitution / POI', fn: SXE.fiche }] : []),
+    ...(window.SXG ? [{ id: 's5gps', ic: '🗺️', n: 'Plan GPS (carte réelle)', fn: () => SXG.panel() }] : []),
     { id: 's5more', ic: '🏠', n: 'Nouveau bâtiment / modèles', fn: tplDialog },
     { id: 's5cfg', ic: '⚙️', n: 'Réglages (exigence, foyer)', fn: cfg },
     { id: 's5cam', ic: '📷', n: 'Photo de la maquette', fn: shot },
@@ -627,7 +628,7 @@ window.SXD = (() => {
   const btn = SX.addTool('🏗️', 'Studio de conception Sentinelle 5D', open);
 
   return {
-    x: { get on() { return on; }, get FG() { return FG; }, push, rectWalls, lineWalls, setWall, fits, byId, calc, refresh, newBuilding, TPLS, showReport, hint, ui, rooms, cellsOf, inb, key, eraseRect, clearCell, get cur() { return cur; }, get D() { return D; }, set D(v) { D = v; }, setFloor, setMode, get mode3() { return mode3; }, get tool() { return tool; }, close },
+    x: { setTool(t) { tool = t; ui(); }, get on() { return on; }, get FG() { return FG; }, push, rectWalls, lineWalls, setWall, fits, byId, calc, refresh, newBuilding, TPLS, showReport, hint, ui, rooms, cellsOf, inb, key, eraseRect, clearCell, get cur() { return cur; }, get D() { return D; }, set D(v) { D = v; }, setFloor, setMode, get mode3() { return mode3; }, get tool() { return tool; }, close },
     get on() { return on; }, open, close, refresh, adjustFire, runTest, undo, get D() { return D; }, CAT,
     dump: () => D.fur.length || D.win.length || D.done || (D.site && (D.site.objs.length || D.site.roads.length)) || Object.keys(D.door).length ? JSON.parse(JSON.stringify(D)) : undefined,
     load: o => { D = o && o.v ? JSON.parse(JSON.stringify(o)) : blank(); hist = []; redo = []; selItem = null; },
