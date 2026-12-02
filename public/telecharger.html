@@ -33,7 +33,7 @@ main{max-width:980px;margin:auto}h1{font-size:28px;letter-spacing:.14em;margin:6
 <div class="grid" style="margin-top:14px"><div class="card"><span class="tag">Installation immédiate</span><h2>Installer depuis ce navigateur</h2><p>Chrome, Edge ou Android : une fenêtre d’application sans rien télécharger.</p><button class="btn o" id="pwa" hidden>Installer l’application</button><p id="pwam"></p></div></div>
 <div class="steps" id="ios" hidden><h3>iPhone et iPad</h3><ol><li>Ouvrez <b>sentinel-3d-three.vercel.app</b> dans <b>Safari</b>.</li><li>Touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Choisissez <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li></ol><p class="note" style="margin-top:8px">Une application iPhone du catalogue App Store demande un compte développeur Apple payant. Cette installation donne la même application, en plein écran.</p></div>
 <section class="vid"><h3>Démonstration</h3><video id="v" controls playsinline preload="metadata" poster="demo/poster.jpg"><source src="demo/demo.mp4" type="video/mp4"></video>
-<div id="nar"><label><input type="checkbox" id="vo"> Activer la voix de narration (voix française de votre appareil)</label></div></section>
+</section>
 <p class="note">Besoin d’aide ? Contactez l’administrateur de votre organisation. <a href="./">Retour à l’application</a>.</p>
 </main>
 <script>
@@ -44,11 +44,5 @@ let ev=null;const b=document.getElementById('pwa'),m=document.getElementById('pw
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=false});
 b.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice.catch(()=>{});ev=null;b.hidden=true};
 setTimeout(()=>{if(b.hidden)m.textContent=os==='ios'?'Sur iPhone, utilisez le bouton Partager de Safari.':'Si le bouton n’apparaît pas, utilisez le menu du navigateur : « Installer l’application ».'},1500);
-// narration vocale synchronisée avec la vidéo (voix du système)
-const v=document.getElementById('v'),vo=document.getElementById('vo');let cues=[],last=-1;
-fetch('demo/narration.json').then(r=>r.json()).then(j=>cues=j).catch(()=>{});
-const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';const vs=speechSynthesis.getVoices().filter(x=>/^fr/i.test(x.lang));const best=vs.find(x=>/natural|neural|online|google|amelie|thomas|denise|henri/i.test(x.name))||vs[0];if(best)u.voice=best;u.rate=.98;speechSynthesis.speak(u)}catch(e){}};
-v.addEventListener('timeupdate',()=>{if(!vo.checked)return;const i=cues.findIndex((q,k)=>v.currentTime>=q.t&&(k===cues.length-1||v.currentTime<cues[k+1].t));if(i>=0&&i!==last){last=i;say(cues[i].s)}});
-v.addEventListener('pause',()=>{try{speechSynthesis.cancel()}catch(e){}});v.addEventListener('seeked',()=>{last=-1});
-vo.onchange=()=>{v.muted=vo.checked?false:v.muted;if(!vo.checked)try{speechSynthesis.cancel()}catch(e){}};})();
+})();
 </script></body></html>
