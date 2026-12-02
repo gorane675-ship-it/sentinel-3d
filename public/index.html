@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#050a1a"><title>SENTINEL 3D — Cartographie tactique</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#050a1a"><title>SENTINELLE 5D — Cartographie tactique</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap">
 <style>
 :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#03070d;--pan:rgba(6,16,28,.86);--cy:#00e5ff;--am:#ffb300;--gr:#39ff88;--rd:#ff3d2e;--tx:#cfefff;--dim:#6f8fa3;--bg2:#0a1f30;color-scheme:dark}
@@ -34,7 +34,7 @@ input:not([type=range]):not([type=file]),.b,select{background:rgba(0,229,255,.06
 #ui.mini{display:none}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="top"><h1>SENTINEL 3D<small>CARTOGRAPHIE TACTIQUE · PLAN → MAQUETTE HOLOGRAPHIQUE</small></h1><div id="st"></div></div>
+<div id="top"><h1>SENTINELLE 5D<small>CONCEPTION · SIMULATION · RÉSISTANCE AU FEU</small></h1><div id="st"></div></div>
 <div id="in"></div><div id="sm"></div>
 <div id="ui">
 <div class="r" id="fl"></div><div class="r"><select id="th"><option value="sapeur">Thème Sapeur · bleu nuit &amp; rouge</option><option value="neon">Néon holographique</option><option value="jour">Jour</option><option value="perso">Personnalisé</option></select><input id="tc1" type="color" value="#ff4d4d" style="width:44px;padding:2px"><input id="tc2" type="color" value="#6aa8ff" style="width:44px;padding:2px"></div><div class="r"><select id="mt"></select><button class="b" id="ma">Appliquer matériau</button><label style="max-width:110px">Exigence feu (min)<input id="rq" type="number" value="60"></label></div><div class="r"><button class="b" id="nw">Nouveau bâtiment</button><button class="b" id="bmc">Conformité · main courante</button><button class="b" id="bpv" hidden>Prévention</button></div><div class="r" style="font-size:10px;color:var(--dim)"><span id="who" style="flex:1"></span><button class="b" id="lo">Quitter</button></div>
@@ -74,7 +74,7 @@ function calcCol(){colT.fill(1e9);PCT.clear();for(let f=0;f<NF;f++){const rr=MAT
 function te(tt){return tt>WS.ts?WS.ts+(tt-WS.ts)*(1-Math.min(.9,WS.n*.2)):tt}
 function bn(i,tt){if(colT[i]<=tt)return true;const d=fd[i];if(d<0)return false;return d*K<=te(tt)&&d>(tt>WS.ts?(tt-WS.ts)*WS.n*1.2:-1)}
 function sg(w,h){W=w;H=h;N=NF*W*H;fd=new Int16Array(N);colT=new Float32Array(N).fill(1e9);rnd=new Float32Array(N).map(Math.random)}
-function calcFire(){fd.fill(-1);fd[IG]=0;const q=[IG];for(let h=0;h<q.length;h++){const u=q[h];for(const v of nb(u))if(fd[v]<0){fd[v]=fd[u]+1;q.push(v)}}calcCol()}
+function calcFire(){fd.fill(-1);fd[IG]=0;const q=[IG];for(let h=0;h<q.length;h++){const u=q[h];for(const v of nb(u))if(fd[v]<0){fd[v]=fd[u]+1;q.push(v)}}if(window.SXD&&SXD.adjustFire){try{SXD.adjustFire()}catch(e){console.error(e)}}calcCol()}
 function calcEx(){EX=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(G[0][y][x]===2&&(x===0||y===0||x===W-1||y===H-1))EX.push(id(0,x,y));if(!EX.length)EX=[near(0,true)]}
 function near(f,left){let b=-1,bd=1e9;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=G[f][y][x];if(c!==0&&c!==2)continue;const d=left?x*1000+Math.abs(y-H/2):Math.hypot(x-W/2,y-H/2);if(d<bd){bd=d;b=id(f,x,y)}}return b<0?id(f,1,1):b}
 function bfs(src,tt){const D=new Int16Array(N).fill(-1),q=[];src.forEach(s=>{D[s]=0;q.push(s)});for(let h=0;h<q.length;h++){const u=q[h];for(const v of nb(u))if(D[v]<0&&!bn(v,tt)){D[v]=D[u]+1;q.push(v)}}return D}
@@ -193,7 +193,7 @@ function draw(){
 function layout(){gap=FH+(+$('ex').value)*.12;FL.forEach((g,f)=>g.position.y=f*gap);stairG.forEach(a=>a.forEach(s=>s.scale.y=gap));drawEq();water();fire();draw();if(!path)TM.position.copy(P(tg));eqr()}
 function sync(){$('tv').textContent=t.toFixed(1);$('tm').value=t;$('st').innerHTML=`<b>T+${String(Math.floor(t)).padStart(2,'0')}</b> min<br>LIAISON DRONE : SIMULATION`}
 function upd(){tUp=t;water();sync();fire();route();eqr()}
-function rebuildAll(){mkG();for(let f=0;f<NF;f++)bf(f);calcFire();calcEx();layout();rsim();upd()}
+function rebuildAll(){mkG();for(let f=0;f<NF;f++)bf(f);calcFire();calcEx();layout();rsim();upd();if(window.SXD)try{SXD.refresh()}catch(e){console.error(e)}}
 // ---- Interface
 const fl=$('fl');['Tous',...NAMES].forEach((n,i)=>{const b=document.createElement('button');b.className='b'+(i?'':' on');b.textContent=n;b.onclick=()=>{sel=i-1;[...fl.children].forEach((c,j)=>c.classList.toggle('on',j===i));FL.forEach((g,f)=>g.visible=sel<0||sel===f)};fl.appendChild(b)});
 const tog=(k,fn)=>{$(k).onclick=()=>{$(k).classList.toggle('on');fn($(k).classList.contains('on'))}};
@@ -209,8 +209,8 @@ function setImg(f,u){if(!u){tex[f]=null;bf(f);return}const im=new Image();im.onl
 $('fi').onchange=e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,1024/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const f=sel<0?0:sel;imgs[f]=c.toDataURL('image/jpeg',.7);setImg(f,imgs[f])};im.src=r.result};r.readAsDataURL(file);e.target.value=''};
 const LS='sentinel3d_bat',store=()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return{}}};
 function refill(){const s=store(),b=$('bl');b.innerHTML='';Object.keys(s).forEach(n=>b.add(new Option(n,n)))}
-$('sv').onclick=()=>{const n=$('bn').value.trim()||'Bâtiment',s=store();s[n]={W,H,mats,G,CS,IG,eq,pp:pp.map(o=>({k:o.k,c:o.c0})),img:imgs};try{localStorage.setItem(LS,JSON.stringify(s));refill();$('bl').value=n}catch(e){alert('Stockage plein ou indisponible.')}};
-$('ld').onclick=()=>{const b=store()[$('bl').value];if(!b)return;dm=null;sg(b.W||32,b.H||20);mats=b.mats||['ba','ba','ba'];G=b.G;tg=near(NF-1);CS=b.CS;$('cs').value=CS;IG=b.IG;eq=b.eq;pp=b.pp.map(o=>mkP(o.k,o.c));imgs=b.img;for(let f=0;f<NF;f++)tex[f]=null;rebuildAll();imgs.forEach((u,f)=>u&&setImg(f,u))};
+$('sv').onclick=()=>{const n=$('bn').value.trim()||'Bâtiment',s=store();s[n]={W,H,mats,G,CS,IG,eq,pp:pp.map(o=>({k:o.k,c:o.c0})),img:imgs,s5:window.SXD?SXD.dump():undefined};try{localStorage.setItem(LS,JSON.stringify(s));refill();$('bl').value=n}catch(e){alert('Stockage plein ou indisponible.')}};
+$('ld').onclick=()=>{const b=store()[$('bl').value];if(!b)return;if(window.SXD)SXD.load(b.s5);dm=null;sg(b.W||32,b.H||20);mats=b.mats||['ba','ba','ba'];G=b.G;tg=near(NF-1);CS=b.CS;$('cs').value=CS;IG=b.IG;eq=b.eq;pp=b.pp.map(o=>mkP(o.k,o.c));imgs=b.img;for(let f=0;f<NF;f++)tex[f]=null;rebuildAll();imgs.forEach((u,f)=>u&&setImg(f,u))};
 $('dl').onclick=()=>{const s=store();delete s[$('bl').value];try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){}refill()};
 refill();
 // ---- Import DXF (ASCII : LINE, LWPOLYLINE, CIRCLE ; calques MUR / PORTE / COLONNE / ESCALIER)
@@ -297,8 +297,8 @@ $('mt').innerHTML=Object.entries(MAT).map(([k,v])=>`<option value="${k}">${v[0]}
 $('ma').onclick=()=>{const k=$('mt').value;if(sel<0)mats=mats.map(()=>k);else mats[sel]=k;rebuildAll()};
 $('nw').onclick=()=>{const v=(prompt('Nom du bâtiment ?','Nouveau bâtiment')||'').trim();if(!v)return;const m=/(\d+)\s*[x×]\s*(\d+)/i.exec(prompt('Grille : largeur x profondeur (max 96x60)','48x30')||''),w=m?Math.min(96,Math.max(12,+m[1])):48,h=m?Math.min(60,Math.max(8,+m[2])):30;
  dm=null;sg(w,h);G=[];for(let f=0;f<NF;f++){const g=Array.from({length:H},()=>new Array(W).fill(0));for(let x=0;x<W;x++)g[0][x]=g[H-1][x]=1;for(let y=0;y<H;y++)g[y][0]=g[y][W-1]=1;G.push(g)}
- G[0][H>>1][0]=2;pp=[];eq=[];mats=['ba','ba','ba'];$('bn').value=v;CS=+$('cs').value||1.5;IG=near(0);tg=near(NF-1);rebuildAll();alert('Bâtiment vide créé. Choisissez un outil « Dessiner » (mur, porte, pilier, escalier) puis glissez le doigt sur le plan.')};
-function openB(b){try{dm=null;sg(b.W||32,b.H||20);mats=b.mats||['ba','ba','ba'];G=b.G;CS=b.CS;$('cs').value=CS;IG=b.IG;eq=b.eq||[];pp=[];tg=near(NF-1);for(let f=0;f<NF;f++)tex[f]=null;rebuildAll()}catch(e){alert('Maquette illisible.')}}
+ G[0][H>>1][0]=2;pp=[];eq=[];if(window.SXD)SXD.load(null);mats=['ba','ba','ba'];$('bn').value=v;CS=+$('cs').value||1.5;IG=near(0);tg=near(NF-1);rebuildAll();alert('Bâtiment vide créé. Choisissez un outil « Dessiner » (mur, porte, pilier, escalier) puis glissez le doigt sur le plan.')};
+function openB(b){try{if(window.SXD&&b.s5===undefined)SXD.load(null);dm=null;sg(b.W||32,b.H||20);mats=b.mats||['ba','ba','ba'];G=b.G;CS=b.CS;$('cs').value=CS;IG=b.IG;eq=b.eq||[];pp=[];tg=near(NF-1);for(let f=0;f<NF;f++)tex[f]=null;rebuildAll()}catch(e){alert('Maquette illisible.')}}
 // Conformité (seuils indicatifs)
 function conform(){const o=[],req=+$('rq').value||60,adj=(a,b)=>Math.abs(fx(a)-fx(b))+Math.abs(fy(a)-fy(b))===1;
  for(let f=0;f<NF;f++){let np=0;G[f].forEach(r=>r.forEach(c=>{if(c===4)np++}));if(!np)continue;const[m,rr]=MAT[mats[f]];o.push(rr<req?['bad',`${NAMES[f]} · ${np} pilier(s) en « ${m} » : stabilité au feu ≈ ${rr} min, inférieure à l’exigence de ${req} min`]:['ok',`${NAMES[f]} · piliers en « ${m} » (≈ ${rr} min ≥ ${req} min)`])}
@@ -313,7 +313,7 @@ function conform(){const o=[],req=+$('rq').value||60,adj=(a,b)=>Math.abs(fx(a)-f
 const ROLES=[['pomp','Pompier / opérateur'],['prev','Préventionniste / agent de prévention'],['cbp','Chef du bureau prévention'],['cdc','Chef de corps GSPM'],['arch','Architecte'],['prop','Propriétaire'],['chan','Chef de chantier'],['adm','Administrateur']],LSU='sent_users',LSS='sent_sess',PLANS=[['Mensuel','5 000 FCFA / mois'],['Annuel','50 000 FCFA / an'],['Institution (GSPM, bureaux, entreprises)','Sur devis']];
 let me=null;const hs=x=>{let h=5381;for(const c of x)h=((h<<5)+h+c.charCodeAt(0))|0;return String(h)},rl=()=>ROLES.find(r=>r[0]===me.r)[1];
 const days=()=>{const o=API?null:/jours=(\d+)/.exec(location.hash);return o?+o[1]:me.days!==undefined?me.days:Math.floor((Date.now()-me.d0)/864e5)},access=()=>me.paid?'full':days()<30?'full':days()<45?'demo':'exp',okd=()=>access()!=='demo'||(alert('Mode démo : fonction réservée aux abonnés.'),false);
-function authUI(reg){const A=$('auth');A.hidden=false;A.innerHTML=`<h2>SENTINEL 3D</h2><div class="cd">${reg?'Créer un compte':'Connexion'} · 1 mois d’essai gratuit</div>${reg?'<input id="an" placeholder="Nom et prénom">':''}<input id="ae" type="email" placeholder="E-mail">${reg?'<select id="ar">'+ROLES.filter(r=>r[0]!=='adm'&&(!API||!['cbp','cdc'].includes(r[0]))).map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('')+'</select>':''}<input id="ap" type="password" inputmode="numeric" placeholder="Code secret (6 caractères minimum)"><div id="ax" class="rd"></div><button class="b" id="ag">${reg?'Créer mon compte':'Se connecter'}</button> <button class="b" id="aw">${reg?'J’ai déjà un compte':'Créer un compte'}</button><div style="margin-top:16px;font-size:10px;color:var(--dim)">${API?'Cet appareil (modèle et type d’installation) est enregistré pour l’administration et les mises à jour. ':''}<button class="b" id="ad" style="opacity:.7;margin-left:4px">Administrateur</button> <a class="b" href="telecharger.html" style="opacity:.7;margin-left:4px;text-decoration:none">Télécharger l’application</a></div>`;
+function authUI(reg){const A=$('auth');A.hidden=false;A.innerHTML=`<h2>SENTINELLE 5D</h2><div class="cd">${reg?'Créer un compte':'Connexion'} · 1 mois d’essai gratuit</div>${reg?'<input id="an" placeholder="Nom et prénom">':''}<input id="ae" type="email" placeholder="E-mail">${reg?'<select id="ar">'+ROLES.filter(r=>r[0]!=='adm'&&(!API||!['cbp','cdc'].includes(r[0]))).map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('')+'</select>':''}<input id="ap" type="password" inputmode="numeric" placeholder="Code secret (6 caractères minimum)"><div id="ax" class="rd"></div><button class="b" id="ag">${reg?'Créer mon compte':'Se connecter'}</button> <button class="b" id="aw">${reg?'J’ai déjà un compte':'Créer un compte'}</button><div style="margin-top:16px;font-size:10px;color:var(--dim)">${API?'Cet appareil (modèle et type d’installation) est enregistré pour l’administration et les mises à jour. ':''}<button class="b" id="ad" style="opacity:.7;margin-left:4px">Administrateur</button> <a class="b" href="telecharger.html" style="opacity:.7;margin-left:4px;text-decoration:none">Télécharger l’application</a></div>`;
  $('aw').onclick=()=>authUI(!reg);$('ad').onclick=()=>window.SXA&&SXA.login();
  $('ag').onclick=async()=>{const em=$('ae').value.trim().toLowerCase(),pin=$('ap').value;if(API){try{const r=await api(reg?'/api/register':'/api/login',{name:$('an')?$('an').value.trim():'',email:em,role:$('ar')?$('ar').value:'',pin});tok(r.token);enter(em,r.user)}catch(e){$('ax').textContent=e.message}return}const U=ld_(LSU)||{};if(!em||pin.length<4){$('ax').textContent='E-mail et PIN (4 caractères min.) requis.';return}
   if(reg){const nm=$('an').value.trim();if(!nm){$('ax').textContent='Nom requis.';return}if(U[em]){$('ax').textContent='Compte déjà existant.';return}U[em]={n:nm,r:$('ar').value,h:hs(pin+em),d0:Date.now()};sv_(LSU,U)}
@@ -358,8 +358,8 @@ MB.onclick=async e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
 
 // ===== Bâtiments partagés sur le serveur (mode serveur uniquement)
 let cp=null;const LV={owner:'propriétaire',edit:'édition',view:'lecture seule'};
-const snap=()=>({W,H,mats,G,CS,IG,eq,pp:pp.map(o=>({k:o.k,c:o.c0})),img:imgs});
-function loadP(b){openB(b);pp=(b.pp||[]).map(o=>mkP(o.k,o.c));imgs=b.img||[null,null,null];imgs.forEach((u,f)=>u&&setImg(f,u));rsim();upd()}
+const snap=()=>({W,H,mats,G,CS,IG,eq,pp:pp.map(o=>({k:o.k,c:o.c0})),img:imgs,s5:window.SXD?SXD.dump():undefined});
+function loadP(b){if(window.SXD)SXD.load(b.s5);openB(b);pp=(b.pp||[]).map(o=>mkP(o.k,o.c));imgs=b.img||[null,null,null];imgs.forEach((u,f)=>u&&setImg(f,u));rsim();upd()}
 function pjInfo(){$('pj').textContent=cp?`Dossier partagé : ${cp.name} · ${LV[cp.lvl]||''} · propriétaire ${cp.owner} · rév. ${cp.rev}`:''; $('sh').hidden=!(cp&&cp.lvl==='owner')}
 async function pjList(sel_){try{const r=await api('/api/projects'),b=$('bl');b.innerHTML='';r.projects.forEach(p=>b.add(new Option(p.name+(p.lvl==='owner'?'':' ('+p.owner+')'),p.id)));if(sel_)b.value=sel_}catch(e){}}
 function setupSrv(){
@@ -381,16 +381,16 @@ async function mcS(){
   $('m1').onclick=()=>{const v=$('mn').value.trim();if(v)add([v])};
   $('m2').onclick=()=>add(C.map(([l,x])=>(l==='ok'?'[OK] ':l==='bad'?'[NON CONFORME] ':'[ATTENTION] ')+x));
   $('m3').onclick=()=>{if(okd())dl_(cp.name+'-main-courante.txt','MAIN COURANTE · '+cp.name+'\n\n'+L.map(e=>`${new Date(e.d).toLocaleString('fr-FR')} · ${e.u} (${e.r})\n${e.t}\n`).join('\n'),'text/plain')}}catch(e){alert(e.message)}}
-(async()=>{const A=$('auth');A.hidden=false;A.innerHTML='<h2>SENTINEL 3D</h2>';
+(async()=>{const A=$('auth');A.hidden=false;A.innerHTML='<h2>SENTINELLE 5D</h2>';
  try{API=(await api('/api/ping')).ok===true}catch(e){API=false}
  if(API){try{const r=await api('/api/me');enter(r.user.email,r.user)}catch(e){authUI(true)}return}
  const se=ld_(LSS),U0=ld_(LSU)||{};if(se&&U0[se])enter(se);else authUI(true)})();
 window.SX=(()=>{const o={T,S,R,cam,$,esc,api,dl_,openM,ROLES,NAMES,NF,FH,id,fx,fy,ff,nb,bn,te,P,X,Z,bfs,sp,near,upd,rsim,layout,rebuildAll,openB,loadP,snap,setImg,mkP,calcFire,calcEx,enter,theme,cellAt,conform,plates,FL,PE,EG,d0,drawEq,stats,fire,subUI,authUI,ld_,sv_,pjInfo,pjList};
  const gs={t:[()=>t,v=>{t=v}],W:[()=>W],H:[()=>H],CS:[()=>CS],gap:[()=>gap],pp:[()=>pp,v=>{pp=v}],eq:[()=>eq,v=>{eq=v}],IG:[()=>IG,v=>{IG=v}],G:[()=>G],mats:[()=>mats],imgs:[()=>imgs,v=>{imgs=v}],API:[()=>API],me:[()=>me],playing:[()=>playing,v=>{playing=v;$('pl').classList.toggle('on',v)}],SPD:[()=>SPD,v=>{SPD=v}],th:[()=>th,v=>{th=v}],ph:[()=>ph,v=>{ph=v}],rd:[()=>rd,v=>{rd=v}],fd:[()=>fd],K:[()=>K],KS:[()=>KS],sel:[()=>sel],N:[()=>N],cp:[()=>cp,v=>{cp=v}],EX:[()=>EX],tg:[()=>tg]};
  for(const k in gs)Object.defineProperty(o,k,{get:gs[k][0],set:gs[k][1],enumerable:true});
- o.setK=v=>{K=v;KS=v*.44;calcFire();rsim();upd()};o.setIG=i=>{IG=i;calcFire();rsim();upd()};
+ o.MAT=MAT;o.PCT=PCT;o.setGhost=v=>{if(ghost!==v)$('gh').click()};o.setCS=v=>{CS=v;$('cs').value=v;rebuildAll()};o.newB=(w,h,cs,name)=>{dm=null;sg(w,h);G=[];for(let f=0;f<NF;f++){const g=Array.from({length:H},()=>new Array(W).fill(0));G.push(g)}pp=[];eq=[];mats=['ba','ba','ba'];imgs=[null,null,null];for(let f=0;f<NF;f++)tex[f]=null;if(name)$('bn').value=name;CS=cs;$('cs').value=cs;K=cs/3;KS=K*.44;IG=id(0,W>>1,H>>1);tg=id(0,1,1);mkG();for(let f=0;f<NF;f++)bf(f);calcEx();return G};o.setK=v=>{K=v;KS=v*.44;calcFire();rsim();upd()};o.setIG=i=>{IG=i;calcFire();rsim();upd()};
  o.addTool=(ic,tt,fn)=>{const b=document.createElement('button');b.className='b';b.textContent=ic;b.title=tt;b.setAttribute('aria-label',tt);b.onclick=fn;$('tb').appendChild(b);return b};
  return o})();
 layout();upd();requestAnimationFrame(loop);
 })();
-</script><script>document.getElementById("uit").onclick=()=>{const u=document.getElementById("ui");u.classList.toggle("mini");document.documentElement.style.setProperty("--uih",u.classList.contains("mini")?"0px":u.offsetHeight+"px")};window.SENTINEL_VER="2.0.0"</script><script src="models.js"></script><script src="units.js"></script><script src="share.js"></script><script src="admin.js"></script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
+</script><script>document.getElementById("uit").onclick=()=>{const u=document.getElementById("ui");u.classList.toggle("mini");document.documentElement.style.setProperty("--uih",u.classList.contains("mini")?"0px":u.offsetHeight+"px")};window.SENTINEL_VER="2.0.0"</script><script src="models.js"></script><script src="units.js"></script><script src="studio.js"></script><script src="share.js"></script><script src="admin.js"></script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>

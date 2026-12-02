@@ -1,8 +1,8 @@
 {
   "name": "sentinel-3d",
   "version": "1.0.0",
-  "description": "SENTINEL 3D — Cartographie tactique",
-  "author": "SENTINEL 3D",
+  "description": "SENTINELLE 5D — Cartographie tactique",
+  "author": "SENTINELLE 5D",
   "main": "main.js",
   "scripts": { "start": "electron .", "dist": "electron-builder" },
   "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
