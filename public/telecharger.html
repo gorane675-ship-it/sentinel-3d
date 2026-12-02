@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a1a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>SENTINEL 3D — Télécharger</title>
+<style>
+:root{--bg:#050a1a;--pan:#0b1530;--ln:#1d3a6e;--tx:#dbe8ff;--dim:#7f95c0;--cy:#6aa8ff;--rd:#ff4d4d;--gr:#3ddc97}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;padding:20px max(16px,env(safe-area-inset-left)) 40px}
+main{max-width:980px;margin:auto}h1{font-size:28px;letter-spacing:.14em;margin:6px 0 2px;color:#fff}h1 span{color:var(--rd)}
+.sub{color:var(--dim);margin:0 0 22px}a{color:var(--cy)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card.me{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy)}
+.card svg{width:54px;height:54px;stroke:var(--cy);fill:none;stroke-width:1.6}
+.card h2{margin:0;font-size:17px}.card p{margin:0;color:var(--dim);font-size:13px}
+.btn{display:inline-block;text-align:center;background:var(--cy);color:#04102a;border:0;border-radius:8px;padding:11px 14px;font:600 14px system-ui;text-decoration:none;cursor:pointer;margin-top:auto}
+.btn.o{background:transparent;color:var(--cy);border:1px solid var(--cy)}
+.tag{font-size:11px;color:var(--gr);letter-spacing:.08em;text-transform:uppercase}
+.steps{margin:26px 0 0;background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:16px 18px}
+.steps h3{margin:0 0 6px;font-size:15px}.steps ol{margin:6px 0 0;padding-left:20px;color:var(--dim)}.steps li{margin:3px 0}
+.vid{margin-top:26px}video{width:100%;border-radius:10px;border:1px solid var(--ln);background:#000;max-height:70vh}
+.note{color:var(--dim);font-size:12px;margin-top:20px}
+#nar{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--dim);font-size:13px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style></head><body><main>
+<h1>SENTINEL <span>3D</span></h1>
+<p class="sub">Installez l’application sur votre appareil. Elle se met à jour toute seule : c’est toujours la dernière version.</p>
+<div class="grid" id="g">
+ <div class="card" data-os="android"><svg viewBox="0 0 48 48"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 8h6M22 40h4"/></svg><h2>Android</h2><p>Téléphone ou tablette. Fichier APK à ouvrir après téléchargement (autoriser « sources inconnues » si le téléphone le demande).</p><a class="btn" href="downloads/Sentinel3D.apk" download>Télécharger l’APK</a></div>
+ <div class="card" data-os="ios"><svg viewBox="0 0 48 48"><rect x="14" y="4" width="20" height="40" rx="6"/><circle cx="24" cy="39" r="1.5"/><path d="M21 8h6"/></svg><h2>iPhone / iPad</h2><p>Dans Safari : touchez Partager, puis « Sur l’écran d’accueil ». L’icône apparaît comme une application.</p><button class="btn" id="bios">Voir comment faire</button></div>
+ <div class="card" data-os="windows"><svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="25" rx="2"/><path d="M16 40h16M24 33v7"/></svg><h2>Windows</h2><p>Programme d’installation (.exe). Windows peut afficher « éditeur inconnu » : choisissez « Informations complémentaires » puis « Exécuter quand même ».</p><a class="btn" href="https://github.com/gorane675-ship-it/sentinel-3d/releases/download/latest/Sentinel3D-Setup.exe">Télécharger pour Windows</a></div>
+ <div class="card" data-os="mac"><svg viewBox="0 0 48 48"><rect x="8" y="10" width="32" height="21" rx="2"/><path d="M4 36h40l-3 3H7z"/></svg><h2>Mac</h2><p>Image disque (.dmg). Au premier lancement : clic droit sur l’application, « Ouvrir », puis confirmer.</p><a class="btn" href="https://github.com/gorane675-ship-it/sentinel-3d/releases/download/latest/Sentinel3D.dmg">Télécharger pour Mac</a></div>
+</div>
+<div class="grid" style="margin-top:14px"><div class="card"><span class="tag">Installation immédiate</span><h2>Installer depuis ce navigateur</h2><p>Chrome, Edge ou Android : une fenêtre d’application sans rien télécharger.</p><button class="btn o" id="pwa" hidden>Installer l’application</button><p id="pwam"></p></div></div>
+<div class="steps" id="ios" hidden><h3>iPhone et iPad</h3><ol><li>Ouvrez <b>sentinel-3d-three.vercel.app</b> dans <b>Safari</b>.</li><li>Touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Choisissez <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li></ol><p class="note" style="margin-top:8px">Une application iPhone du catalogue App Store demande un compte développeur Apple payant. Cette installation donne la même application, en plein écran.</p></div>
+<section class="vid"><h3>Démonstration</h3><video id="v" controls playsinline preload="metadata" poster="demo/poster.jpg"><source src="demo/demo.mp4" type="video/mp4"></video>
+<div id="nar"><label><input type="checkbox" id="vo"> Activer la voix de narration (voix française de votre appareil)</label></div></section>
+<p class="note">Besoin d’aide ? Contactez l’administrateur de votre organisation. <a href="./">Retour à l’application</a>.</p>
+</main>
+<script>
+(()=>{const ua=navigator.userAgent,os=/Android/i.test(ua)?'android':/iPhone|iPad|iPod/i.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1)?'ios':/Windows/i.test(ua)?'windows':/Mac/i.test(ua)?'mac':'';
+const c=document.querySelector('[data-os="'+os+'"]');if(c){c.classList.add('me');c.querySelector('h2').insertAdjacentHTML('afterend','<span class="tag">Votre appareil</span>');document.getElementById('g').prepend(c)}
+document.getElementById('bios').onclick=()=>{const e=document.getElementById('ios');e.hidden=!e.hidden};
+let ev=null;const b=document.getElementById('pwa'),m=document.getElementById('pwam');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=false});
+b.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice.catch(()=>{});ev=null;b.hidden=true};
+setTimeout(()=>{if(b.hidden)m.textContent=os==='ios'?'Sur iPhone, utilisez le bouton Partager de Safari.':'Si le bouton n’apparaît pas, utilisez le menu du navigateur : « Installer l’application ».'},1500);
+// narration vocale synchronisée avec la vidéo (voix du système)
+const v=document.getElementById('v'),vo=document.getElementById('vo');let cues=[],last=-1;
+fetch('demo/narration.json').then(r=>r.json()).then(j=>cues=j).catch(()=>{});
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';const vs=speechSynthesis.getVoices().filter(x=>/^fr/i.test(x.lang));const best=vs.find(x=>/natural|neural|online|google|amelie|thomas|denise|henri/i.test(x.name))||vs[0];if(best)u.voice=best;u.rate=.98;speechSynthesis.speak(u)}catch(e){}};
+v.addEventListener('timeupdate',()=>{if(!vo.checked)return;const i=cues.findIndex((q,k)=>v.currentTime>=q.t&&(k===cues.length-1||v.currentTime<cues[k+1].t));if(i>=0&&i!==last){last=i;say(cues[i].s)}});
+v.addEventListener('pause',()=>{try{speechSynthesis.cancel()}catch(e){}});v.addEventListener('seeked',()=>{last=-1});
+vo.onchange=()=>{v.muted=vo.checked?false:v.muted;if(!vo.checked)try{speechSynthesis.cancel()}catch(e){}};})();
+</script></body></html>

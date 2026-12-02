@@ -1,0 +1,18 @@
+{
+  "name": "sentinel-3d",
+  "version": "1.0.0",
+  "description": "SENTINEL 3D — Cartographie tactique",
+  "author": "SENTINEL 3D",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "ci.sentinel3d.app",
+    "productName": "Sentinel3D",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "icon.png"],
+    "win": { "target": ["nsis"], "icon": "icon.png", "artifactName": "Sentinel3D-Setup.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "mac": { "target": ["dmg"], "icon": "icon.png", "category": "public.app-category.utilities", "artifactName": "Sentinel3D.${ext}", "identity": null }
+  }
+}
