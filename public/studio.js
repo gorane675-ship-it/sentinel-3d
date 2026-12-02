@@ -410,7 +410,7 @@ window.SXD = (() => {
   ];
 
   // ───────────────────────── Interface ─────────────────────────
-  let tab = 'pieces', catSel = 'Salon', query = '';
+  let tab = 'pieces', catSel = 'Salon', query = '', siteCat = 'Bâtiments';
   const css = document.createElement('style');
   css.textContent = `
 #s5{position:fixed;inset:0;z-index:30;pointer-events:none;font:14px system-ui,Segoe UI,Roboto,sans-serif;color:#dbe8ff}
@@ -475,6 +475,7 @@ window.SXD = (() => {
       { id: 'door', n: 'Porte', ic: '🚪', a: 0 }, { id: 'door', n: 'Porte CF 30', ic: '🟨', a: 30 }, { id: 'door', n: 'Porte CF 60', ic: '🟧', a: 60 }, { id: 'door', n: 'Porte CF 90', ic: '🟥', a: 90 },
       { id: 'window', n: 'Fenêtre', ic: '🪟' }, { id: 'stairs', n: 'Escalier', ic: '🪜' }, { id: 'pillar', n: 'Poteau', ic: '🏛️' }, { id: 'mat', n: 'Matériau', ic: '🧱' }];
     if (tab === 'int') return catSel === 'Sécurité' ? SAFE.map(s => ({ id: s.id, n: s.n, ic: s.ic })) : CAT.filter(c => c.cat === catSel).map(c => ({ id: 'item:' + c.id, n: c.n, ic: c.ic }));
+    if (tab === 'site') return window.SXE ? SXE.tools(siteCat) : [];
     if (tab === 'ext') return CAT.filter(c => c.cat === 'Extérieur').map(c => ({ id: 'item:' + c.id, n: c.n, ic: c.ic }));
     if (tab === 'rech') { const q = query.trim().toLowerCase(); return CAT.concat(SAFE.map(s => ({ ...s, cat: 'Sécurité', id: s.id }))).filter(c => !q || c.n.toLowerCase().includes(q) || c.cat.toLowerCase().includes(q)).map(c => ({ id: c.id.includes(':') ? c.id : 'item:' + c.id, n: c.n, ic: c.ic })); }
     return [];
@@ -498,9 +499,10 @@ window.SXD = (() => {
     ${selItem ? `<div id="s5sel"><button class="s5btn" id="s5r90">⟳ Pivoter</button><button class="s5btn" id="s5del">🗑 Supprimer</button></div>` : ''}
     <div id="s5tray">
       ${tab === 'int' ? `<div id="s5cats">${cats.map(c => `<button class="s5ch ${c === catSel ? 'on' : ''}" data-c="${c}">${c}</button>`).join('')}</div>` : ''}
+      ${tab === 'site' && window.SXE ? `<div id="s5cats">${SXE.cats.map(c => `<button class="s5ch ${c === siteCat ? 'on' : ''}" data-sc="${c}">${c}</button>`).join('')}</div>` : ''}
       ${tab === 'rech' ? `<input id="s5q" placeholder="Rechercher un objet ou une catégorie" value="${SX.esc(query)}" style="width:100%;margin:2px 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #1d3a6e;background:#0d1c3d;color:#dbe8ff;font:14px system-ui">` : ''}
       <div id="s5items">${tools().map((t, i) => `<button class="s5it ${(tool === t.id || (tool && t.id && tool === t.id)) && (t.a === undefined || t.a === toolArg) ? 'on' : ''}" data-i="${i}"><span>${t.ic}</span>${t.n}</button>`).join('') || '<div style="padding:20px;color:#7f95c0">Aucun résultat</div>'}</div>
-      <div id="s5tabs">${[['pieces', '⬜', 'Pièces'], ['bat', '🏢', 'Bâtiment'], ['int', '🛋️', 'Intérieur'], ['ext', '🌳', 'Extérieur'], ['rech', '🔍', 'Recherche']].map(([k, ic, n]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}"><span>${ic}</span>${n}</button>`).join('')}</div>
+      <div id="s5tabs">${[['pieces', '⬜', 'Pièces'], ['bat', '🏢', 'Bâtiment'], ['int', '🛋️', 'Intérieur'], ['ext', '🌳', 'Extérieur'], ['site', '🛣️', 'Site'], ['rech', '🔍', 'Recherche']].map(([k, ic, n]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}"><span>${ic}</span>${n}</button>`).join('')}</div>
     </div>`;
     root.style.setProperty('--s5h', g0('s5tray').offsetHeight + 'px');
     root.onpointerdown = e => { const p = document.getElementById('s5pop'); if (p && !p.contains(e.target) && !e.target.closest('#s5opt,#s5menu')) p.remove(); };
@@ -510,12 +512,13 @@ window.SXD = (() => {
     g('s5un').onclick = undo; g('s5re').onclick = redoF; if (g('s5rot')) g('s5rot').onclick = () => { rot = (rot + 1) % 4; ui(); };
     g('s5all').onclick = () => { allFloors = !allFloors; applyVis(); ui(); };
     root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => setFloor(+b.dataset.f));
-    root.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; ui(); });
+    root.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; if (tab === 'site' && window.SXR && !SXR.real) SXR.setReal(true); ui(); });
     root.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { catSel = b.dataset.c; ui(); });
+    root.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { siteCat = b.dataset.sc; ui(); });
     if (g('s5q')) { g('s5q').oninput = e => { query = e.target.value; const p = e.target.selectionStart; ui(); const q = g('s5q'); q.focus(); q.setSelectionRange(p, p); }; }
     root.querySelectorAll('.s5it').forEach(b => b.onclick = () => {
       const t = tools()[+b.dataset.i]; if (t.id === 'tpl') { tplDialog(); return; } if (t.id === 'mat') { matDialog(); return; }
-      tool = t.id; toolArg = t.a === undefined ? null : t.a; selItem = null; if (ghostM) while (ghostM.children.length) ghostM.remove(ghostM.children[0]); ui(); });
+      tool = t.id; toolArg = t.a === undefined ? null : t.a; selItem = null; if (window.SXE && typeof tool === 'string' && tool.startsWith('site:')) SXE.onTool(tool); if (ghostM) while (ghostM.children.length) ghostM.remove(ghostM.children[0]); ui(); });
     if (g('s5r90')) g('s5r90').onclick = () => { selItem.r = (selItem.r + 1) % 4; const it = byId[selItem.k]; if (!fits({ ...it, id: it.id }, selItem.x, selItem.y, selItem.r, selItem.f) && false) { } refresh(); calc(); };
     if (g('s5del')) g('s5del').onclick = delItem;
     if (window.SXR) try { SXR.decorate(root); } catch (e) { console.error(e); }
@@ -531,6 +534,7 @@ window.SXD = (() => {
   const menuItems = () => [
     { id: 's5test', ic: '🔥', n: 'Test de résistance au feu', fn: () => showReport(runTest(+(localStorage.getItem('s5req') || 60))) },
     ...(window.SXR ? [{ id: 's5sc', ic: '📱', n: 'Scanner une pièce', fn: SXR.scan }, { id: 's5ip', ic: '🗺️', n: 'Importer un plan d’étage', fn: SXR.importPlan }, { id: 's5ia', ic: '✨', n: 'Assistant IA', fn: SXR.assistant }] : []),
+    ...(window.SXE ? [{ id: 's5sites', ic: '🛣️', n: 'Scènes de site (accident, école…)', fn: () => { if (SXR.gate('Site et reconstitution')) SXE.scenes(); } }, { id: 's5fiche', ic: '📋', n: 'Fiche de reconstitution / POI', fn: SXE.fiche }] : []),
     { id: 's5more', ic: '🏠', n: 'Nouveau bâtiment / modèles', fn: tplDialog },
     { id: 's5cfg', ic: '⚙️', n: 'Réglages (exigence, foyer)', fn: cfg },
     { id: 's5cam', ic: '📷', n: 'Photo de la maquette', fn: shot },
@@ -538,6 +542,7 @@ window.SXD = (() => {
   const optItems = () => [
     { html: 'Écartement des étages<input type="range" id="s5ex" min="0" max="100" value="' + (SX.$('ex') ? SX.$('ex').value : 40) + '">', init: l => { l.querySelector('input').oninput = e => { const x = SX.$('ex'); if (x) { x.value = e.target.value; SX.layout(); } }; } },
     { ic: '▤', n: allFloors ? 'Étage actif seulement' : 'Afficher tous les étages', fn: () => { allFloors = !allFloors; applyVis(); ui(); } },
+    ...(window.SXE ? [{ ic: '🎯', n: 'Centrer sur la scène (choc / site)', fn: () => SXE.focus('scene') }, { ic: '🏠', n: 'Centrer sur le bâtiment', fn: () => SXE.focus('b') }] : []),
     { ic: '⬆️', n: 'Vue de dessus', fn: () => { if (!mode3) setMode(true); SX.ph = .18; } },
     { ic: '🏢', n: 'Vue 3/4', fn: () => { if (!mode3) setMode(true); SX.ph = .95; SX.th = .7; } },
     { ic: '🧭', n: 'Vue de face', fn: () => { if (!mode3) setMode(true); SX.ph = 1.35; SX.th = 0; } },
@@ -563,8 +568,8 @@ window.SXD = (() => {
   function infoText() {
     const nm = (D.done ? '✔ Plan terminé · ' : '') + ['RDC', 'Étage 1', 'Étage 2'][cur];
     if (!tool) return nm + ' · choisissez un outil en bas';
-    const names = { room: 'Glissez pour tracer une pièce', wall: 'Glissez pour tracer un mur', erase: 'Glissez pour effacer', select: 'Touchez un meuble pour le modifier', door: 'Touchez un mur pour poser la porte', window: 'Touchez un mur pour poser la fenêtre', stairs: 'Touchez le sol pour poser un escalier', pillar: 'Touchez le sol pour poser un poteau' };
-    return nm + ' · ' + (names[tool] || (tool.startsWith('item:') ? 'Touchez pour placer · R pour pivoter' : tool.startsWith('pp:') ? 'Touchez pour placer la personne' : 'Touchez pour placer'));
+    const names = { 'site:select': 'Touchez un objet du site pour le modifier', 'site:erase': 'Touchez un objet ou une route pour l’effacer', room: 'Glissez pour tracer une pièce', wall: 'Glissez pour tracer un mur', erase: 'Glissez pour effacer', select: 'Touchez un meuble pour le modifier', door: 'Touchez un mur pour poser la porte', window: 'Touchez un mur pour poser la fenêtre', stairs: 'Touchez le sol pour poser un escalier', pillar: 'Touchez le sol pour poser un poteau' };
+    return nm + ' · ' + (names[tool] || (tool.startsWith('site:') ? 'Touchez le terrain pour placer' : tool.startsWith('item:') ? 'Touchez pour placer · R pour pivoter' : tool.startsWith('pp:') ? 'Touchez pour placer la personne' : 'Touchez pour placer'));
   }
   function shot() {
     SX.R.render(SX.S, SX.cam); const a = document.createElement('a'); a.href = SX.R.domElement.toDataURL('image/png'); a.download = 'sentinelle-5d.png'; a.click();
@@ -611,7 +616,8 @@ window.SXD = (() => {
     applyVis(); ui();
   }
   function close() {
-    if (!on) return; if (window.SXR) try { SXR.leave(); } catch (e) { console.error(e); } on = false; root.hidden = true; drag = null;
+    if (!on) return; if (window.SXE) try { SXE.setVis(false); } catch (e) { }
+    if (window.SXR) try { SXR.leave(); } catch (e) { console.error(e); } on = false; root.hidden = true; drag = null;
     ['ui', 'tb', 'top', 'lg', 'in', 'uit', 'dmo', 'st', 'sm'].forEach(i => { const e = $(i); if (e) e.style.display = e.dataset.s5 || ''; });
     if (ghostM) while (ghostM.children.length) ghostM.remove(ghostM.children[0]);
     const ex = $('ex'); if (ex && ex.dataset.old !== undefined && !mode3) ex.value = ex.dataset.old;
@@ -623,7 +629,7 @@ window.SXD = (() => {
   return {
     x: { get on() { return on; }, get FG() { return FG; }, push, rectWalls, lineWalls, setWall, fits, byId, calc, refresh, newBuilding, TPLS, showReport, hint, ui, rooms, cellsOf, inb, key, eraseRect, clearCell, get cur() { return cur; }, get D() { return D; }, set D(v) { D = v; }, setFloor, setMode, get mode3() { return mode3; }, get tool() { return tool; }, close },
     get on() { return on; }, open, close, refresh, adjustFire, runTest, undo, get D() { return D; }, CAT,
-    dump: () => D.fur.length || D.win.length || D.done || Object.keys(D.door).length ? JSON.parse(JSON.stringify(D)) : undefined,
+    dump: () => D.fur.length || D.win.length || D.done || (D.site && (D.site.objs.length || D.site.roads.length)) || Object.keys(D.door).length ? JSON.parse(JSON.stringify(D)) : undefined,
     load: o => { D = o && o.v ? JSON.parse(JSON.stringify(o)) : blank(); hist = []; redo = []; selItem = null; },
   };
 })();

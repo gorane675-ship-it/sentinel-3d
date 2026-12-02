@@ -278,7 +278,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(window.SX&
   for(let y=fy(c)-4;y<=fy(c)+4;y++)for(let x=fx(c)-4;x<=fx(c)+4;x++){const v=G[cf][y]&&G[cf][y][x];if(v===2)nd++;if(v===4)np++;if(v===3)ns++}
   const el=$('dh');if(el)el.innerHTML=`<hr style="border:0;border-top:1px solid #0b5566;margin:4px 0"><b>${dr.name.toUpperCase()}</b> · BAT ${dr.bat.toFixed(0)} % · ${NAMES[cf]}<br>LIDAR : ${nd} porte(s) · ${np} pilier(s) · ${ns?'escalier':'pas d’escalier'}${dr.u>=pts.length-1?'<br><span class="gr">Reconnaissance terminée</span>':''}`}
  if(fp&&dr){const d=DR.position.clone().add(new T.Vector3(Math.sin(th)*6,4,Math.cos(th)*6));cam.position.lerp(d,.12);cam.lookAt(DR.position)}
- else{ctr.set(0,(NF-1)*gap/2,0);cam.position.set(ctr.x+rd*Math.sin(ph)*Math.sin(th),ctr.y+rd*Math.cos(ph),ctr.z+rd*Math.sin(ph)*Math.cos(th));cam.lookAt(ctr)}
+ else{ctr.set(window.SXPAN?SXPAN.x:0,(NF-1)*gap/2,window.SXPAN?SXPAN.z:0);cam.position.set(ctr.x+rd*Math.sin(ph)*Math.sin(th),ctr.y+rd*Math.cos(ph),ctr.z+rd*Math.sin(ph)*Math.cos(th));cam.lookAt(ctr)}
  PL.forEach(a=>a.forEach(([p,i])=>{const tc=PCT.get(i),k=tc!==undefined&&t>=tc?Math.min(1,(t-tc)/1.5):0;p.rotation.z=k*1.3;p.position.y=FH/2*(1-k*.6)}));R.render(S,cam);if(window.SX&&SX.post)try{SX.post(now,dt)}catch(e){SX.err=e;console.error(e);R.setScissorTest(false)}requestAnimationFrame(loop)}
 
 // ===== Thèmes · comptes · essai · prévention · conformité
@@ -393,4 +393,4 @@ window.SX=(()=>{const o={T,S,R,cam,$,esc,api,dl_,openM,ROLES,NAMES,NF,FH,id,fx,f
  return o})();
 layout();upd();requestAnimationFrame(loop);
 })();
-</script><script>document.getElementById("uit").onclick=()=>{const u=document.getElementById("ui");u.classList.toggle("mini");document.documentElement.style.setProperty("--uih",u.classList.contains("mini")?"0px":u.offsetHeight+"px")};window.SENTINEL_VER="2.0.0"</script><script src="models.js"></script><script src="units.js"></script><script src="studio.js"></script><script src="studio2.js"></script><script src="share.js"></script><script src="admin.js"></script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
+</script><script>document.getElementById("uit").onclick=()=>{const u=document.getElementById("ui");u.classList.toggle("mini");document.documentElement.style.setProperty("--uih",u.classList.contains("mini")?"0px":u.offsetHeight+"px")};window.SENTINEL_VER="2.0.0"</script><script src="models.js"></script><script src="units.js"></script><script src="studio.js"></script><script src="studio2.js"></script><script src="studio3.js"></script><script src="share.js"></script><script src="admin.js"></script><script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>

@@ -97,7 +97,7 @@ window.SXR = (() => {
       [sun, hemi, ground].forEach(o => o && S.remove(o)); sun = hemi = ground = null; saved = null;
     }
   }
-  function afterRefresh() { if (real) applyReal(); }
+  function afterRefresh() { if (real) { applyReal(); if (window.SXE) SXE.rebuild(); } }
   function applyReal() {
     for (let f = 0; f < NF; f++) {
       const fl = SX.FL[f]; if (!fl) continue;
@@ -109,7 +109,7 @@ window.SXR = (() => {
   }
   function setReal(v) {
     if (v === real) return; if (v && !gate('Vue photoréaliste')) return;
-    real = v; setupEnv(v);
+    real = v; setupEnv(v); if (window.SXE) SXE.setVis(v);
     if (v) { padOn = true; SX.rd = Math.max(22, Math.hypot(SX.W, SX.H) * SX.CS * .75); applyReal(); X.hint('Vue photoréaliste active'); } else { for (let f = 0; f < NF; f++) { const fl = SX.FL[f]; if (!fl) continue; if (RG[f] && RG[f].parent) RG[f].parent.remove(RG[f]); fl.children.forEach(ch => { if (ch.userData.__h !== undefined) { ch.visible = ch.userData.__h; delete ch.userData.__h; } }); } X.refresh(); SX.layout(); }
     X.ui();
   }
