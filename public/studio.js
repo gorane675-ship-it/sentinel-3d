@@ -107,7 +107,7 @@ window.SXD = (() => {
 
   // ───────────────────────── Historique ─────────────────────────
   const snapState = () => JSON.stringify({ W: SX.W, H: SX.H, CS: SX.CS, mats: SX.mats, G: SX.G, D, eq: SX.eq, pp: SX.pp.map(o => ({ k: o.k, c: o.c0 })) });
-  function push() { hist.push(snapState()); if (hist.length > 60) hist.shift(); redo = []; ui(); }
+  function push() { D.done = false; hist.push(snapState()); if (hist.length > 60) hist.shift(); redo = []; ui(); }
   function restore(s) {
     const o = JSON.parse(s);
     if (o.W !== SX.W || o.H !== SX.H || o.CS !== SX.CS) SX.newB(o.W, o.H, o.CS);
@@ -350,9 +350,10 @@ window.SXD = (() => {
       <h3>Points à corriger</h3><ul>${res.reco.map(r => `<li>${SX.esc(r)}</li>`).join('')}</ul>
       <h3>Locaux</h3><div class="s5t"><table><tr><th>Local</th><th>m²</th><th>MJ/m²</th><th>Feu atteint</th><th>Porte</th></tr>${res.rooms.map(q => `<tr><td>${q.name}</td><td>${q.a.toFixed(0)}</td><td>${q.dens.toFixed(0)}</td><td>${isFinite(q.arr) ? 'T+' + q.arr.toFixed(1) : '—'}</td><td>${q.doors ? (q.minDoor ? 'CF ' + q.minDoor : 'simple') : '—'}</td></tr>`).join('')}</table></div>
       <p class="s5n">Résultats indicatifs d’un modèle simplifié (propagation par distance pondérée, ruine des poteaux par matériau, évacuation à 1,1 m/s). Ils ne remplacent ni une étude de sécurité incendie ni l’avis d’un bureau de contrôle.</p>
-      <div class="s5a"><button id="s5sim">Lancer la simulation</button><button id="s5exp" class="o">Exporter le rapport</button></div></div>`;
+      <div class="s5a"><button id="s5sim">Lancer la simulation</button><button id="s5exp" class="o">Exporter le rapport</button><button id="s5mod" class="o">Modifier le plan</button></div></div>`;
     m.hidden = false;
     document.getElementById('s5rx').onclick = () => m.hidden = true;
+    document.getElementById('s5mod').onclick = () => { m.hidden = true; D.done = false; ui(); };
     document.getElementById('s5sim').onclick = () => { m.hidden = true; close(); SX.t = 0; SX.SPD = .6; SX.playing = true; };
     document.getElementById('s5exp').onclick = () => {
       const h = '<!doctype html><meta charset="utf-8"><title>Rapport Sentinelle 5D</title><body style="font:14px system-ui;max-width:760px;margin:24px auto;padding:0 16px">' + m.querySelector('.s5card').innerHTML.replace(/<button[^>]*>.*?<\/button>/g, '') + '</body>';
@@ -420,6 +421,15 @@ window.SXD = (() => {
 #s5side{position:absolute;right:10px;top:max(64px,calc(env(safe-area-inset-top) + 54px));display:flex;flex-direction:column;background:rgba(8,16,36,.92);border:1px solid #1d3a6e;border-radius:22px;overflow:hidden}
 #s5side .s5btn{border:0;border-radius:0;height:50px;width:54px;border-bottom:1px solid #1d3a6e;font-size:18px}
 #s5side .s5btn:last-child{border-bottom:0}
+#s5side .s5btn{height:46px;width:50px}
+.s5done{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));background:#1b5e20!important;border-color:#39ff88!important;color:#eaffea!important;font-size:13px!important}
+.s5done.ok{background:#39ff88!important;color:#04200c!important}
+#s5pop{position:absolute;right:68px;top:max(64px,calc(env(safe-area-inset-top) + 54px));background:rgba(8,16,36,.97);border:1px solid #1d3a6e;border-radius:16px;padding:6px;min-width:210px;max-width:78vw;box-shadow:0 8px 30px #000a;z-index:5}
+#s5pop button.pi{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;color:#dbe8ff;font:600 14px system-ui;padding:10px 12px;border-radius:10px;cursor:pointer;text-align:left}
+#s5pop button.pi:hover,#s5pop button.pi.on{background:#12306a}
+#s5pop label.pr{display:block;padding:8px 12px;font-size:13px;color:#9db8e8}#s5pop input[type=range]{width:100%}
+#s5rot2{position:absolute;left:10px;top:max(64px,calc(env(safe-area-inset-top) + 54px));display:flex;gap:4px;background:rgba(8,16,36,.92);border:1px solid #1d3a6e;border-radius:22px;padding:4px}
+#s5rot2 .s5btn{border:0;min-width:42px;height:42px;padding:0 8px;font-size:17px;background:none}
 #s5flo{position:absolute;right:10px;bottom:calc(var(--s5h,176px) + 10px);display:flex;flex-direction:column;gap:6px}
 #s5hist{position:absolute;left:10px;bottom:calc(var(--s5h,176px) + 10px);display:flex;gap:4px}
 #s5info{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(8,16,36,.92);border:1px solid #1d3a6e;border-radius:14px;padding:8px 14px;max-width:60vw;text-align:center;font-size:13px}
@@ -476,12 +486,12 @@ window.SXD = (() => {
     root.innerHTML = `
     <button class="s5btn" id="s5back" aria-label="Quitter le studio">←</button>
     <div id="s5info">${infoText()}</div><div id="s5dim" hidden></div>
+    <button class="s5btn s5done ${D.done ? 'ok' : ''}" id="s5done" title="Le plan est terminé : lancer le test de résistance au feu">✔ ${D.done ? 'Plan terminé' : 'Plan terminé ?'}</button>
     <div id="s5side">
       <button class="s5btn ${mode3 ? '' : 'on'}" id="s5mode" title="Vue 2D / 3D">${mode3 ? '2D' : '3D'}</button>
-      <button class="s5btn" id="s5cam" title="Photo de la maquette">📷</button>
-      <button class="s5btn" id="s5cfg" title="Réglages du bâtiment">⚙️</button>
-      <button class="s5btn" id="s5test" title="Test de résistance au feu">🔥</button>
-      <button class="s5btn" id="s5more" title="Nouveau / modèles">⋮</button>
+      ${window.SXR ? `<button class="s5btn ${SXR.real ? 'on' : ''}" id="s5v1" title="${SXR.real ? 'Revenir à la vue hologramme' : 'Vue photoréaliste'}">${SXR.real ? '🔷' : '🏡'}</button><button class="s5btn" id="s5rotb" title="Rotation du bâtiment">🔄</button>` : ''}
+      <button class="s5btn" id="s5opt" title="Affichage">🎛️</button>
+      <button class="s5btn" id="s5menu" title="Outils">☰</button>
     </div>
     <div id="s5hist"><button class="s5btn" id="s5un" aria-label="Annuler" ${hist.length ? '' : 'disabled style="opacity:.4"'}>↶</button><button class="s5btn" id="s5re" aria-label="Rétablir" ${redo.length ? '' : 'disabled style="opacity:.4"'}>↷</button>${tool && tool.startsWith('item:') ? '<button class="s5btn" id="s5rot" aria-label="Pivoter">⟳ ' + rot * 90 + '°</button>' : ''}</div>
     <div id="s5flo">${[2, 1, 0].map(f => `<button class="s5btn ${cur === f ? 'on' : ''}" data-f="${f}">${f === 0 ? 'RDC' : f}</button>`).join('')}<button class="s5btn ${allFloors ? 'on' : ''}" id="s5all" title="Afficher tous les étages">▤</button></div>
@@ -493,10 +503,10 @@ window.SXD = (() => {
       <div id="s5tabs">${[['pieces', '⬜', 'Pièces'], ['bat', '🏢', 'Bâtiment'], ['int', '🛋️', 'Intérieur'], ['ext', '🌳', 'Extérieur'], ['rech', '🔍', 'Recherche']].map(([k, ic, n]) => `<button class="${tab === k ? 'on' : ''}" data-t="${k}"><span>${ic}</span>${n}</button>`).join('')}</div>
     </div>`;
     root.style.setProperty('--s5h', g0('s5tray').offsetHeight + 'px');
+    root.onpointerdown = e => { const p = document.getElementById('s5pop'); if (p && !p.contains(e.target) && !e.target.closest('#s5opt,#s5menu')) p.remove(); };
     const g = id => document.getElementById(id);
     g('s5back').onclick = close; g('s5mode').onclick = () => setMode(!mode3);
-    g('s5cam').onclick = shot; g('s5test').onclick = () => showReport(runTest(+(localStorage.getItem('s5req') || 60)));
-    g('s5cfg').onclick = cfg; g('s5more').onclick = tplDialog;
+    g('s5done').onclick = finish; g('s5opt').onclick = () => pop('s5opt', optItems()); g('s5menu').onclick = () => pop('s5menu', menuItems());
     g('s5un').onclick = undo; g('s5re').onclick = redoF; if (g('s5rot')) g('s5rot').onclick = () => { rot = (rot + 1) % 4; ui(); };
     g('s5all').onclick = () => { allFloors = !allFloors; applyVis(); ui(); };
     root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => setFloor(+b.dataset.f));
@@ -510,8 +520,48 @@ window.SXD = (() => {
     if (g('s5del')) g('s5del').onclick = delItem;
     if (window.SXR) try { SXR.decorate(root); } catch (e) { console.error(e); }
   }
+
+  // ───────── Menus regroupés ─────────
+  function pop(id, items) {
+    const old = document.getElementById('s5pop'), same = old && old.dataset.for === id; if (old) old.remove(); if (same) return;
+    const d = document.createElement('div'); d.id = 's5pop'; d.dataset.for = id; root.appendChild(d);
+    items.forEach(it => { if (it.html) { const l = document.createElement('label'); l.className = 'pr'; l.innerHTML = it.html; d.appendChild(l); if (it.init) it.init(l); return; }
+      const b = document.createElement('button'); b.className = 'pi' + (it.on ? ' on' : ''); b.id = it.id || ''; b.innerHTML = '<span style="font-size:18px">' + it.ic + '</span>' + it.n; b.onclick = () => { d.remove(); it.fn(); }; d.appendChild(b); });
+  }
+  const menuItems = () => [
+    { id: 's5test', ic: '🔥', n: 'Test de résistance au feu', fn: () => showReport(runTest(+(localStorage.getItem('s5req') || 60))) },
+    ...(window.SXR ? [{ id: 's5sc', ic: '📱', n: 'Scanner une pièce', fn: SXR.scan }, { id: 's5ip', ic: '🗺️', n: 'Importer un plan d’étage', fn: SXR.importPlan }, { id: 's5ia', ic: '✨', n: 'Assistant IA', fn: SXR.assistant }] : []),
+    { id: 's5more', ic: '🏠', n: 'Nouveau bâtiment / modèles', fn: tplDialog },
+    { id: 's5cfg', ic: '⚙️', n: 'Réglages (exigence, foyer)', fn: cfg },
+    { id: 's5cam', ic: '📷', n: 'Photo de la maquette', fn: shot },
+  ];
+  const optItems = () => [
+    { html: 'Écartement des étages<input type="range" id="s5ex" min="0" max="100" value="' + (SX.$('ex') ? SX.$('ex').value : 40) + '">', init: l => { l.querySelector('input').oninput = e => { const x = SX.$('ex'); if (x) { x.value = e.target.value; SX.layout(); } }; } },
+    { ic: '▤', n: allFloors ? 'Étage actif seulement' : 'Afficher tous les étages', fn: () => { allFloors = !allFloors; applyVis(); ui(); } },
+    { ic: '⬆️', n: 'Vue de dessus', fn: () => { if (!mode3) setMode(true); SX.ph = .18; } },
+    { ic: '🏢', n: 'Vue 3/4', fn: () => { if (!mode3) setMode(true); SX.ph = .95; SX.th = .7; } },
+    { ic: '🧭', n: 'Vue de face', fn: () => { if (!mode3) setMode(true); SX.ph = 1.35; SX.th = 0; } },
+  ];
+
+  // ───────── Plan terminé → simulation de résistance ─────────
+  function finish() {
+    const R = rooms(), walls = SX.G.some(f => f.some(r => r.some(c => c === 1))), cs = SX.CS;
+    if (!walls) { modal('<button class="s5x" id="nx">✕</button><h2>Plan vide</h2><p>Dessinez au moins quelques murs avant de terminer le plan.</p>'); document.querySelector('#s5new #nx').onclick = () => document.getElementById('s5new').remove(); return; }
+    const area = R.reduce((s, r) => s + r.cells.length * cs * cs, 0), exits = SX.EX.length, ext = SX.eq.filter(e => e.k === 'ext').length, occ = SX.pp.filter(p => p.k === 'emp' || p.k === 'vic').length, ig = SX.IG;
+    const warn = []; if (!R.some(r => r.edge) && !D.fur.length) { } if (exits < 1) warn.push('Aucune porte donnant sur l’extérieur : l’évacuation ne pourra pas être évaluée.'); if (!occ) warn.push('Aucun occupant placé : l’évacuation ne sera pas évaluée.'); if (!ext) warn.push('Aucun extincteur placé.'); if (!D.fur.length) warn.push('Aucun meuble : la charge combustible sera nulle.');
+    const m = modal(`<button class="s5x" id="nx">✕</button><h2>Terminer le plan</h2>
+      <div class="s5g"><div><small>Surface utile</small><b>${area.toFixed(0)} m²</b></div><div><small>Locaux</small><b>${R.length}</b></div><div><small>Meubles</small><b>${D.fur.length}</b></div><div><small>Sorties</small><b>${exits}</b></div><div><small>Occupants</small><b>${occ}</b></div><div><small>Extincteurs</small><b>${ext}</b></div></div>
+      <p class="s5n">Foyer de l’incendie : ${['RDC', 'Étage 1', 'Étage 2'][SX.ff(ig)]}, case ${SX.fx(ig)},${SX.fy(ig)}. <a href="#" id="fy" style="color:#00e5ff">Le changer</a></p>
+      <label style="display:flex;justify-content:space-between;align-items:center;margin:8px 0">Exigence de stabilité au feu<select id="rq" style="padding:8px;border-radius:10px;background:#0d1c3d;color:#dbe8ff;border:1px solid #1d3a6e">${[30, 60, 90, 120].map(v => `<option value="${v}">SF ${v} min</option>`).join('')}</select></label>
+      ${warn.length ? '<ul>' + warn.map(w => '<li>' + SX.esc(w) + '</li>').join('') + '</ul>' : '<p class="s5n">Tout est en place pour le test.</p>'}
+      <div class="s5a"><button id="go">🔥 Plan terminé : tester la résistance</button><button id="bk" class="o">Continuer la conception</button></div>`);
+    m.querySelector('#rq').value = localStorage.getItem('s5req') || 60;
+    m.querySelector('#nx').onclick = m.querySelector('#bk').onclick = () => m.remove();
+    m.querySelector('#fy').onclick = e => { e.preventDefault(); m.remove(); tool = 'foyer'; info('Touchez la pièce où le feu démarre'); };
+    m.querySelector('#go').onclick = () => { localStorage.setItem('s5req', m.querySelector('#rq').value); m.remove(); D.done = true; SX.rebuildAll(); ui(); showReport(runTest(+m.querySelector('#rq').value || 60)); };
+  }
   function infoText() {
-    const nm = ['RDC', 'Étage 1', 'Étage 2'][cur];
+    const nm = (D.done ? '✔ Plan terminé · ' : '') + ['RDC', 'Étage 1', 'Étage 2'][cur];
     if (!tool) return nm + ' · choisissez un outil en bas';
     const names = { room: 'Glissez pour tracer une pièce', wall: 'Glissez pour tracer un mur', erase: 'Glissez pour effacer', select: 'Touchez un meuble pour le modifier', door: 'Touchez un mur pour poser la porte', window: 'Touchez un mur pour poser la fenêtre', stairs: 'Touchez le sol pour poser un escalier', pillar: 'Touchez le sol pour poser un poteau' };
     return nm + ' · ' + (names[tool] || (tool.startsWith('item:') ? 'Touchez pour placer · R pour pivoter' : tool.startsWith('pp:') ? 'Touchez pour placer la personne' : 'Touchez pour placer'));
@@ -571,9 +621,9 @@ window.SXD = (() => {
   const btn = SX.addTool('🏗️', 'Studio de conception Sentinelle 5D', open);
 
   return {
-    x: { get FG() { return FG; }, push, rectWalls, lineWalls, setWall, fits, byId, calc, refresh, newBuilding, TPLS, showReport, hint, ui, rooms, cellsOf, inb, key, eraseRect, clearCell, get cur() { return cur; }, get D() { return D; }, set D(v) { D = v; }, setFloor, setMode, get mode3() { return mode3; }, get tool() { return tool; }, close },
-    open, close, refresh, adjustFire, runTest, undo, get D() { return D; }, CAT,
-    dump: () => D.fur.length || D.win.length || Object.keys(D.door).length ? JSON.parse(JSON.stringify(D)) : undefined,
+    x: { get on() { return on; }, get FG() { return FG; }, push, rectWalls, lineWalls, setWall, fits, byId, calc, refresh, newBuilding, TPLS, showReport, hint, ui, rooms, cellsOf, inb, key, eraseRect, clearCell, get cur() { return cur; }, get D() { return D; }, set D(v) { D = v; }, setFloor, setMode, get mode3() { return mode3; }, get tool() { return tool; }, close },
+    get on() { return on; }, open, close, refresh, adjustFire, runTest, undo, get D() { return D; }, CAT,
+    dump: () => D.fur.length || D.win.length || D.done || Object.keys(D.door).length ? JSON.parse(JSON.stringify(D)) : undefined,
     load: o => { D = o && o.v ? JSON.parse(JSON.stringify(o)) : blank(); hist = []; redo = []; selItem = null; },
   };
 })();

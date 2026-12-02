@@ -110,7 +110,7 @@ window.SXR = (() => {
   function setReal(v) {
     if (v === real) return; if (v && !gate('Vue photoréaliste')) return;
     real = v; setupEnv(v);
-    if (v) { SX.rd = Math.max(22, Math.hypot(SX.W, SX.H) * SX.CS * .75); applyReal(); X.hint('Vue photoréaliste active'); } else { for (let f = 0; f < NF; f++) { const fl = SX.FL[f]; if (!fl) continue; if (RG[f] && RG[f].parent) RG[f].parent.remove(RG[f]); fl.children.forEach(ch => { if (ch.userData.__h !== undefined) { ch.visible = ch.userData.__h; delete ch.userData.__h; } }); } X.refresh(); SX.layout(); }
+    if (v) { padOn = true; SX.rd = Math.max(22, Math.hypot(SX.W, SX.H) * SX.CS * .75); applyReal(); X.hint('Vue photoréaliste active'); } else { for (let f = 0; f < NF; f++) { const fl = SX.FL[f]; if (!fl) continue; if (RG[f] && RG[f].parent) RG[f].parent.remove(RG[f]); fl.children.forEach(ch => { if (ch.userData.__h !== undefined) { ch.visible = ch.userData.__h; delete ch.userData.__h; } }); } X.refresh(); SX.layout(); }
     X.ui();
   }
   function leave() { if (real) setReal(false); }
@@ -293,17 +293,30 @@ window.SXR = (() => {
     $('is').onclick = send; $('iq').onkeydown = e => { if (e.key === 'Enter') send(); }; setTimeout(() => $('iq') && $('iq').focus(), 50);
   }
 
-  // ───────────── Boutons du studio ─────────────
-  function decorate(root) {
-    let b = root.querySelector('#s5side2'); if (b) b.remove();
-    b = document.createElement('div'); b.id = 's5side2';
-    b.style.cssText = 'position:absolute;right:72px;top:max(64px,calc(env(safe-area-inset-top) + 54px));display:flex;flex-direction:column;background:rgba(8,16,36,.92);border:1px solid #1d3a6e;border-radius:22px;overflow:hidden;pointer-events:auto';
-    const B = (id, ic, t, fn, on) => `<button class="s5btn ${on ? 'on' : ''}" id="${id}" title="${t}" aria-label="${t}" style="border:0;border-radius:0;height:50px;width:54px;border-bottom:1px solid #1d3a6e;font-size:18px">${ic}</button>`;
-    b.innerHTML = B('s5v1', real ? '🔷' : '📷', real ? 'Revenir à la vue hologramme' : 'Vue photoréaliste', 0, real) + B('s5sc', '📱', 'Scanner une pièce') + B('s5ip', '🗺️', 'Importer un plan d’étage') + B('s5ia', '✨', 'Assistant IA');
-    root.appendChild(b);
-    const v = $('s5v1'); v.title = real ? 'Revenir à la vue hologramme' : 'Vue photoréaliste'; v.textContent = real ? '🔷' : '🏡';
-    v.onclick = () => setReal(!real); $('s5sc').onclick = scan; $('s5ip').onclick = importPlan; $('s5ia').onclick = assistant;
-    const side = root.querySelector('#s5side'); if (side) { side.style.right = '10px'; }
+  // ───────────── Rotation du bâtiment + boutons ─────────────
+  let spin = false, tgt = null, padOn = true;
+  const prePrev = SX.pre;
+  SX.pre = (n, dt) => {
+    if (SXD.on) {
+      if (tgt != null) { const d = tgt - SX.th; if (Math.abs(d) < .008) { SX.th = tgt; tgt = null; } else SX.th += d * Math.min(1, dt * 6); }
+      else if (spin && X.mode3) SX.th -= .45 * dt;
+    }
+    if (prePrev) prePrev(n, dt);
+  };
+  function turn(dir) { if (!X.mode3) X.setMode(true); spin = false; tgt = (tgt != null ? tgt : SX.th) + dir * Math.PI / 2; }
+  function pad(root) {
+    let p = root.querySelector('#s5rot2'); if (p) p.remove(); if (!padOn) return;
+    p = document.createElement('div'); p.id = 's5rot2';
+    p.innerHTML = `<button class="s5btn" id="s5rl" title="Tourner à gauche de 90°">⟲</button><button class="s5btn ${spin ? 'on' : ''}" id="s5rs" title="Rotation continue">${spin ? '⏸' : '🔁'}</button><button class="s5btn" id="s5rr" title="Tourner à droite de 90°">⟳</button><button class="s5btn" id="s5rn" title="Remettre la face avant">🧭</button>`;
+    root.appendChild(p);
+    p.querySelector('#s5rl').onclick = () => turn(-1); p.querySelector('#s5rr').onclick = () => turn(1);
+    p.querySelector('#s5rs').onclick = () => { if (!X.mode3) X.setMode(true); spin = !spin; tgt = null; pad(root); };
+    p.querySelector('#s5rn').onclick = () => { if (!X.mode3) X.setMode(true); spin = false; tgt = Math.round(SX.th / (2 * Math.PI)) * 2 * Math.PI; SX.ph = .95; pad(root); };
   }
-  return { decorate, afterRefresh, leave, setReal, assistant, scan, importPlan, aim, groundPoint, localParse, execActions, get real() { return real; }, gate };
+  function decorate(root) {
+    const v = $('s5v1'); if (v) v.onclick = () => setReal(!real);
+    const r = $('s5rotb'); if (r) { r.classList.toggle('on', padOn); r.onclick = () => { padOn = !padOn; decorate(root); }; }
+    pad(root);
+  }
+  return { decorate, afterRefresh, leave, setReal, assistant, scan, importPlan, aim, groundPoint, localParse, execActions, get real() { return real; }, gate, turn };
 })();
