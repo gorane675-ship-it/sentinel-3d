@@ -86,11 +86,11 @@ window.SXR = (() => {
     const R = SX.R, S = SX.S;
     if (on) {
       saved = { bg: S.background, fog: S.fog, tm: R.toneMapping, ex: R.toneMappingExposure, sh: R.shadowMap.enabled, st: R.shadowMap.type };
-      R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+      R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .78;
       S.background = new T.Color(0xa9cfee); S.fog = new T.Fog(0xcfe4f4, 120, 420);
-      sun = new T.DirectionalLight(0xfff1d6, 1.15); sun.position.set(40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+      sun = new T.DirectionalLight(0xfff1d6, .7); sun.position.set(40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
       const c = sun.shadow.camera, e = Math.max(40, Math.hypot(SX.W, SX.H) * SX.CS * .75); c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = 5; c.far = 220; sun.shadow.bias = -.0006; S.add(sun);
-      hemi = new T.HemisphereLight(0xdcebff, 0x6b6253, .65); S.add(hemi);
+      hemi = new T.HemisphereLight(0xdcebff, 0x6b6253, .4); S.add(hemi);
       ground = new T.Mesh(new T.PlaneGeometry(600, 600), std({ map: textures().grass, roughness: 1 })); ground.material.map = textures().grass.clone(); ground.material.map.needsUpdate = true; ground.material.map.repeat.set(140, 140); ground.rotation.x = -Math.PI / 2; ground.position.y = -.16; ground.receiveShadow = true; S.add(ground);
     } else if (saved) {
       R.toneMapping = saved.tm; R.toneMappingExposure = saved.ex; R.shadowMap.enabled = saved.sh; R.shadowMap.type = saved.st; S.background = saved.bg; S.fog = saved.fog;
