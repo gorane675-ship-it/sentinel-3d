@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -33,10 +34,20 @@ jobs:
           path: |
             desktop/dist/*.exe
             desktop/dist/*.dmg
-      - name: Publier dans la release "latest"
-        shell: bash
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publier dans la release desktop
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Sentinel 3D — téléchargements" --notes "Installateurs Windows et Mac" --latest
-          for f in desktop/dist/*.exe desktop/dist/*.dmg; do [ -f "$f" ] && gh release upload latest "$f" --clobber; done
+          ls -la dist
+          gh release delete desktop --yes --cleanup-tag || true
+          gh release create desktop dist/* --target ${{ github.sha }} --title "Sentinel 3D : Windows et Mac" --notes "Installateurs compilés le $(date -u +%F)"
