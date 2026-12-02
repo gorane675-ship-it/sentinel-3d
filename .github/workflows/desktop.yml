@@ -37,6 +37,7 @@ jobs:
 
   release:
     needs: build
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -49,5 +50,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -la dist
+          gh release view desktop >/dev/null 2>&1 && for f in $(gh release view desktop --json assets --jq '.assets[].name'); do [ -f "dist/$f" ] || { gh release download desktop -p "$f" -D dist || true; }; done
           gh release delete desktop --yes --cleanup-tag || true
           gh release create desktop dist/* --target ${{ github.sha }} --title "Sentinel 3D : Windows et Mac" --notes "Installateurs compilés le $(date -u +%F)"
