@@ -97,6 +97,7 @@ window.SXD = (() => {
         m.position.set((x - SX.W / 2 + .5) * SX.CS, 2.4, (y - SX.H / 2 + .5) * SX.CS); g.add(m); });
     }
     applyVis();
+    if (window.SXR) try { SXR.afterRefresh(); } catch (e) { console.error(e); }
   }
   function winMesh(w) {
     const cs = SX.CS, G = SX.G[w.f], lr = G[w.y][w.x - 1] === 1 && G[w.y][w.x + 1] === 1;
@@ -507,6 +508,7 @@ window.SXD = (() => {
       tool = t.id; toolArg = t.a === undefined ? null : t.a; selItem = null; if (ghostM) while (ghostM.children.length) ghostM.remove(ghostM.children[0]); ui(); });
     if (g('s5r90')) g('s5r90').onclick = () => { selItem.r = (selItem.r + 1) % 4; const it = byId[selItem.k]; if (!fits({ ...it, id: it.id }, selItem.x, selItem.y, selItem.r, selItem.f) && false) { } refresh(); calc(); };
     if (g('s5del')) g('s5del').onclick = delItem;
+    if (window.SXR) try { SXR.decorate(root); } catch (e) { console.error(e); }
   }
   function infoText() {
     const nm = ['RDC', 'Étage 1', 'Étage 2'][cur];
@@ -554,13 +556,13 @@ window.SXD = (() => {
 
   function open() {
     if (on) return; on = true; mode3 = true; root.hidden = false; tool = tool || 'room';
-    ['ui', 'tb', 'top', 'lg', 'in', 'uit', 'dmo', 'st'].forEach(i => { const e = $(i); if (e) { e.dataset.s5 = e.style.display; e.style.display = 'none'; } });
+    ['ui', 'tb', 'top', 'lg', 'in', 'uit', 'dmo', 'st', 'sm'].forEach(i => { const e = $(i); if (e) { e.dataset.s5 = e.style.display; e.style.display = 'none'; } });
     SX.setGhost(true); SX.rd = Math.max(SX.rd, 50);
     applyVis(); ui();
   }
   function close() {
-    if (!on) return; on = false; root.hidden = true; drag = null;
-    ['ui', 'tb', 'top', 'lg', 'in', 'uit', 'dmo', 'st'].forEach(i => { const e = $(i); if (e) e.style.display = e.dataset.s5 || ''; });
+    if (!on) return; if (window.SXR) try { SXR.leave(); } catch (e) { console.error(e); } on = false; root.hidden = true; drag = null;
+    ['ui', 'tb', 'top', 'lg', 'in', 'uit', 'dmo', 'st', 'sm'].forEach(i => { const e = $(i); if (e) e.style.display = e.dataset.s5 || ''; });
     if (ghostM) while (ghostM.children.length) ghostM.remove(ghostM.children[0]);
     const ex = $('ex'); if (ex && ex.dataset.old !== undefined && !mode3) ex.value = ex.dataset.old;
     mode3 = true; for (let f = 0; f < NF; f++) if (SX.FL[f]) SX.FL[f].visible = true; SX.layout();
@@ -569,6 +571,7 @@ window.SXD = (() => {
   const btn = SX.addTool('🏗️', 'Studio de conception Sentinelle 5D', open);
 
   return {
+    x: { get FG() { return FG; }, push, rectWalls, lineWalls, setWall, fits, byId, calc, refresh, newBuilding, TPLS, showReport, hint, ui, rooms, cellsOf, inb, key, eraseRect, clearCell, get cur() { return cur; }, get D() { return D; }, set D(v) { D = v; }, setFloor, setMode, get mode3() { return mode3; }, get tool() { return tool; }, close },
     open, close, refresh, adjustFire, runTest, undo, get D() { return D; }, CAT,
     dump: () => D.fur.length || D.win.length || Object.keys(D.door).length ? JSON.parse(JSON.stringify(D)) : undefined,
     load: o => { D = o && o.v ? JSON.parse(JSON.stringify(o)) : blank(); hist = []; redo = []; selItem = null; },

@@ -245,5 +245,5 @@
   SX.addTool('🎬', 'Simulations partagées (direct, invités, relecture)', simPanel);
   SX.addTool('📄', 'Scénario papier : Word, PDF, image', scenPanel);
   SX.addTool('📑', 'Reconstituer un incendie depuis un rapport', () => repPanel());
-  window.SXS = { simPanel, watchSim, hostSim, stopAll, scenPanel, repPanel, loadModel: m => { stopAll(); SXU.clear(); SX.loadP(m); } };
+  window.SXS = { readFile, simPanel, watchSim, hostSim, stopAll, scenPanel, repPanel, loadModel: m => { stopAll(); SXU.clear(); SX.loadP(m); } };
 })();

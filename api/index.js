@@ -303,6 +303,22 @@ async function aiPlan(text) {
   return { plan, provider: mode };
 }
 
+const STUDIO_SYS = 'Tu es l’assistant de conception de SENTINELLE 5D (plans de bâtiments, mobilier, sécurité incendie). Traduis la demande en actions JSON. Réponds UNIQUEMENT par un objet {"say":"réponse courte en français","actions":[...]}. Actions possibles (distances en mètres depuis le coin haut-gauche du plan, étage f = 0,1,2) : {"op":"template","name":"maison|bureaux|entrepot|vide"}, {"op":"room","f":0,"x":2,"y":2,"w":5,"h":4}, {"op":"item","id":"canape|fauteuil|tablebasse|tv|biblio|lit|armoire|chevet|commode|cuisiniere|frigo|plan|evier|table|chaise|bureau|fauteuilb|etagere|archives|imprimante|palette|rayonnage|futs|bouteille|tableau|groupe|chaudiere|clim|arbre|haie|voiture|cloture|banc|citerne","f":0,"x":3,"y":3,"r":0}, {"op":"door","f":0,"x":4,"y":2,"cf":0|30|60|90}, {"op":"window","f":0,"x":4,"y":2}, {"op":"equip","k":"ext|hyd|sec","f":0,"x":3,"y":3}, {"op":"people","k":"emp|vic|pomp","f":0,"x":3,"y":3}, {"op":"test"}, {"op":"view","mode":"holo|photo"}. Maximum 25 actions. Ne rien inventer d’autre.';
+async function aiText(sys, text, maxTok) {
+  const cfg = (await getCfg('ai')) || {}, mode = cfg.mode || 'off';
+  if (mode === 'off') return { error: 'off' };
+  if (mode === 'claude') {
+    const key = process.env.ANTHROPIC_API_KEY; if (!key) return { error: 'ANTHROPIC_API_KEY absente.' };
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: maxTok || 900, system: sys, messages: [{ role: 'user', content: text }] }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) return { error: 'Claude : ' + clip((j.error && j.error.message) || r.status, 160) };
+    return { text: ((j.content || [])[0] || {}).text || '', provider: mode };
+  }
+  const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY; if (!key) return { error: 'GEMINI_API_KEY absente.' };
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + (process.env.GEMINI_MODEL || 'gemini-2.5-flash') + ':generateContent', { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text }] }] }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) return { error: 'Gemini : ' + clip((j.error && j.error.message) || r.status, 160) };
+  return { text: (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join(''), provider: mode };
+}
+
 async function route(req, res) {
   const url = new URL(req.url, 'http://x'), rp = url.searchParams.get('__p'), p = (rp !== null ? '/api/' + rp : url.pathname).replace(/\/+$/, ''), m = req.method;
   const ip = clip((req.headers['x-forwarded-for'] || '').split(',')[0].trim(), 60) || 'ip';
@@ -422,6 +438,14 @@ async function route(req, res) {
   if (!a) return send(res, 401, { error: 'Session expirée, reconnectez-vous.' });
 
   if (p === '/api/me' && m === 'GET') return send(res, 200, { user: view(a.u, a.email), pay: PAYINFO, ref: 'SEN-' + sha(a.email).slice(0, 8).toUpperCase() });
+  if (p === '/api/studio/ai' && m === 'POST') {
+    if (access(a.u) !== 'full') return send(res, 402, { error: 'Assistant IA réservé aux abonnés.' });
+    const b = await body(req), text = clip(b.text, 600).trim(); if (!text) return send(res, 400, { error: 'Demande vide.' });
+    const r = await aiText(STUDIO_SYS, 'Bâtiment actuel : ' + clip(b.ctx, 400) + '\nDemande : ' + text, 1200);
+    if (r.error) return send(res, 200, { off: r.error === 'off', error: r.error === 'off' ? undefined : r.error });
+    let o = null; try { const mm = /\{[\s\S]*\}/.exec(r.text); o = JSON.parse(mm ? mm[0] : '{}'); } catch (e) { return send(res, 200, { error: 'Réponse de l’IA illisible.' }); }
+    return send(res, 200, { say: clip(o.say, 400), actions: (Array.isArray(o.actions) ? o.actions : []).slice(0, 25), provider: r.provider });
+  }
   if (access(a.u) === 'exp') return send(res, 402, { error: 'Abonnement requis.' });
   const write = () => access(a.u) === 'full';
 
